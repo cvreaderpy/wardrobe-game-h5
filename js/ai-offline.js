@@ -195,7 +195,9 @@
           var layer = entries[i];
           var im = images[i];
           if (layer.hose) {
-            ctx.drawImage(im, layer.x - job.base.x, layer.y - job.base.y, layer.w, layer.h);
+            if (!layer.overlayOnly) {
+              ctx.drawImage(im, layer.x - job.base.x, layer.y - job.base.y, layer.w, layer.h);
+            }
             drawHose(ctx, im, layer, job.base);
           } else {
             ctx.drawImage(im, layer.x - job.base.x, layer.y - job.base.y, layer.w, layer.h);
@@ -225,9 +227,14 @@
     if (!layer || !layer.skin || !layer.skin.tones) { return; }
     var file = layer.skin.tones[tone] || layer.skin.tones.t3;
     if (!file) { return; }
+    // The universal leg underlay already supplies ordinary exposed skin.  A
+    // hosiery layer still needs the garment-specific mask, but only as a colour
+    // overlay so the same leg pixels are not painted twice.
+    if (!hose && window.AI_OFFLINE && AI_OFFLINE.legs) { return; }
     layers.push({
       file: file, x: layer.skin.x, y: layer.skin.y, w: layer.skin.w, h: layer.skin.h,
-      hose: hose || null
+      hose: hose || null,
+      overlayOnly: !!hose && !!(window.AI_OFFLINE && AI_OFFLINE.legs)
     });
   }
 
@@ -249,6 +256,12 @@
     var mid = m.midriff;
     if (mid && mid.tones && mid.tones[tone]) {
       layers.push({ file: mid.tones[tone], x: mid.x, y: mid.y, w: mid.w, h: mid.h });
+    }
+    // 通用腿部皮肤垫在衣服下面，补上长裤 / 裙子与鞋之间的透明断层。
+    var legs = m.legs;
+    if (legs && legs.tones) {
+      var legFile = legs.tones[tone] || legs.tones.t3;
+      if (legFile) { layers.push({ file: legFile, x: legs.x, y: legs.y, w: legs.w, h: legs.h }); }
     }
     // 丝袜 / 连裤袜：直接给「露出来的腿」那层皮肤上色。
     // 裙裤自己的 skin 图层本来就只覆盖露出的腿，所以不会盖住裙摆。
