@@ -1,5 +1,5 @@
 /*
- * 衣间小日子 — PWA 注册（只在 dist/ 版本加载）
+ * 小店衣橱 — PWA 注册（只在 dist/ 版本加载）
  *
  * 只在 HTTPS / localhost / 127.0.0.1 下注册 Service Worker。
  * file:// 不支持 Service Worker，单文件版也不会加载本文件。

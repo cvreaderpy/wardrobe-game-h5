@@ -1,4 +1,4 @@
-/* 衣间小日子 — 等距家具（矢量） */
+/* 小店衣橱 — 等距家具（矢量） */
 (function () {
   var Iso = window.Iso;
   var D = Iso.draw;

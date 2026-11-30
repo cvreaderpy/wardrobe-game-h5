@@ -1,4 +1,4 @@
-/* 衣间小日子 — 2.5D 等距基础：投影、调色板 */
+/* 小店衣橱 — 2.5D 等距基础：投影、调色板 */
 (function () {
   var Iso = window.Iso = window.Iso || {};
 

@@ -1,4 +1,4 @@
-/* 衣间小日子 — 启动与事件 */
+/* 小店衣橱 — 启动与事件 */
 (function () {
   function boot() {
     if (!window.UI || !window.Engine) {

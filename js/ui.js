@@ -1,4 +1,4 @@
-/* 衣间小日子 — 界面与绘制 */
+/* 小店衣橱 — 界面与绘制 */
 (function () {
   var D = window.GAME_DATA;
   var E = window.Engine;
@@ -680,7 +680,7 @@
       rug +
       cat +
       '</svg>' +
-      '<div class="store-sign">' + esc(state && state.shopName ? state.shopName : '衣间小日子') + '</div>' +
+      '<div class="store-sign">' + esc(state && state.shopName ? state.shopName : '小店衣橱') + '</div>' +
       '<div class="store-weather">' + esc(weather.icon + ' ' + weather.name) + '</div>' +
       '</div>';
   }
@@ -689,11 +689,11 @@
 
   function header(s, title) {
     if (!s) {
-      return '<div class="topbar"><div class="brand-mini">衣间小日子</div>' +
+      return '<div class="topbar"><div class="brand-mini">小店衣橱</div>' +
         '<div class="pill-row"><span class="pill">7 天开店</span></div></div>';
     }
     return '<div class="topbar">' +
-      '<div class="brand-mini">' + esc(title || '衣间小日子') + '</div>' +
+      '<div class="brand-mini">' + esc(title || '小店衣橱') + '</div>' +
       '<div class="pill-row">' +
       '<button type="button" class="pill wardrobe-pill" data-action="open-wardrobe">衣橱 ' + E.getInventoryCount() + '</button>' +
       '<span class="pill season-pill">' + esc(E.getSeason(s.day).name) + ' ' + E.getDayInSeason(s.day) + '/' + s.maxDay + '</span>' +
@@ -1970,10 +1970,10 @@
 
   UI.screens.title = function () {
     var preview = E.getSavePreview();
-    var name = preview ? preview.shopName : '衣间小日子';
+    var name = preview ? preview.shopName : '小店衣橱';
     return '<div class="title-hero">' +
       '<span class="title-badge">7 天开店挑战</span>' +
-      '<h1>衣间小日子</h1>' +
+      '<h1>小店衣橱</h1>' +
       '<p class="title-sub">一家小店，7 天一季，把日子过成自己喜欢的样子。</p>' +
       '<div class="title-store title-store2">' + (window.Scene && Scene.preview ? Scene.preview() : storeSvg({ shopName: name, day: 1, inventory: null })) + '</div>' +
       '</div>' +
@@ -4291,7 +4291,7 @@
 
     ctx.fillStyle = '#5B4636';
     ctx.font = 'bold 82px "PingFang SC","Microsoft YaHei",sans-serif';
-    ctx.fillText('衣间小日子', 540, 248);
+    ctx.fillText('小店衣橱', 540, 248);
 
     ctx.fillStyle = '#C97B63';
     ctx.font = 'bold 44px "PingFang SC","Microsoft YaHei",sans-serif';
@@ -4351,7 +4351,7 @@
 
     ctx.fillStyle = '#8B7B6C';
     ctx.font = '24px "PingFang SC","Microsoft YaHei",sans-serif';
-    ctx.fillText('我在小红书开了一家小店 · 搜索「衣间小日子」', 540, 1320);
+    ctx.fillText('我在小红书开了一家小店 · 搜索「小店衣橱」', 540, 1320);
 
     var dataUrl;
     try {
@@ -4398,7 +4398,7 @@
         UI.downloadShareImage();
         return;
       }
-      navigator.share({ files: [file], title: '衣间小日子', text: '我在衣间小日子开了一家店' })
+      navigator.share({ files: [file], title: '小店衣橱', text: '我在小店衣橱开了一家店' })
         .then(function () { UI.toast('已打开分享'); UI.closeModal(); })
         .catch(function (err) {
           if (err && err.name === 'AbortError') { return; }
@@ -4417,7 +4417,7 @@
     }
     UI.lastShareDataUrl = url;
     var s = E.state;
-    var day = s ? 'DAY ' + s.day + ' · ' + (E.state.shopName || '衣间小日子') : '衣间小日子';
+    var day = s ? 'DAY ' + s.day + ' · ' + (E.state.shopName || '小店衣橱') : '小店衣橱';
     UI.modal('<div class="modal-title">拍照留念</div>' +
       '<img src="' + url + '" alt="店铺照片" style="width:100%;display:block;margin-top:10px;border:2px solid #5B4636;border-radius:12px">' +
       '<div class="small muted" style="text-align:center;margin-top:6px">' + esc(day) + '</div>' +
@@ -4473,8 +4473,8 @@
     switch (action) {
       case 'start': {
         var nameInput = document.getElementById('shop-name');
-        var name = nameInput ? nameInput.value.trim() : '衣间小日子';
-        if (!name) { name = '衣间小日子'; }
+        var name = nameInput ? nameInput.value.trim() : '小店衣橱';
+        if (!name) { name = '小店衣橱'; }
         if (E.hasSave()) {
           UI.modal('<div class="modal-title">已经有存档了</div>' +
             '<div class="modal-body">重新开始会覆盖现在的进度。确定要开一家新店吗？</div>' +
@@ -4489,8 +4489,8 @@
       }
       case 'start-confirm': {
         var input2 = document.getElementById('shop-name');
-        var name2 = input2 ? input2.value.trim() : '衣间小日子';
-        if (!name2) { name2 = '衣间小日子'; }
+        var name2 = input2 ? input2.value.trim() : '小店衣橱';
+        if (!name2) { name2 = '小店衣橱'; }
         E.reset();
         E.startNew(name2);
         UI.closeModal();

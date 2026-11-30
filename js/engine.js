@@ -1,9 +1,10 @@
-/* 衣间小日子 — 经营与搭配引擎 */
+/* 小店衣橱 — 经营与搭配引擎 */
 (function () {
   var D = window.GAME_DATA;
+  // 内部存档标识故意不改名，老玩家存档和已导出的 JSON 仍可识别。
   var SAVE_KEY = 'yijian_xiaorizi_save_v1';
   var SAVE_BACKUP_KEY = SAVE_KEY + '_backup';
-  var VERSION = 18;
+  var VERSION = 19;
   var SAVE_WARN_BYTES = 1024 * 1024;   // 超过就提示，为 IndexedDB 决策留数据
   var SAVE_EXPORT_APP = 'yijian-xiaorizi';
   var SAVE_IMPORT_MAX_BYTES = 8 * 1024 * 1024;
@@ -481,6 +482,14 @@
 
       if (s.ui && typeof s.ui === 'object') { s.ui.itemColors = colors; }
       else { s.itemColors = colors; }
+    },
+
+    // v18 → v19：游戏更名，只迁移仍使用旧默认店名的存档。
+    19: function (s) {
+      var current = peek(s, 'shopName');
+      if (current !== '衣间小日子') { return; }
+      if (s.core && typeof s.core === 'object') { s.core.shopName = '小店衣橱'; }
+      else { s.shopName = '小店衣橱'; }
     }
   };
 
@@ -521,7 +530,7 @@
     var s = {
       version: VERSION,
       core: {
-        shopName: (shopName || '衣间小日子').slice(0, 10),
+        shopName: (shopName || '小店衣橱').slice(0, 10),
         seed: Math.floor(Math.random() * 1000000000) || 1234567,
         rngState: 0,
         day: 1,
@@ -758,7 +767,7 @@
     if (typeof s.cash !== 'number') { s.cash = 12000; }
     if (typeof s.reputation !== 'number') { s.reputation = 50; }
     if (typeof s.fans !== 'number') { s.fans = 0; }
-    if (!s.shopName) { s.shopName = '衣间小日子'; }
+    if (!s.shopName) { s.shopName = '小店衣橱'; }
     if (typeof s.weatherPrepDay !== 'number') { s.weatherPrepDay = 0; }
     if (s.weatherPrepId === undefined) { s.weatherPrepId = null; }
     if (!Array.isArray(s.queue)) { s.queue = []; }
@@ -887,7 +896,7 @@
       var s = JSON.parse(raw);
       if (!s || !isSupportedVersion(s.version)) { return null; }
       return {
-        shopName: peek(s, 'shopName') || '衣间小日子',
+        shopName: peek(s, 'shopName') || '小店衣橱',
         day: peek(s, 'day') || 1,
         cash: peek(s, 'cash') || 0,
         completed: !!peek(s, 'completed')
@@ -948,7 +957,7 @@
       return { ok: false, error: '文件不是有效的 JSON' };
     }
     if (!payload || payload.app !== SAVE_EXPORT_APP) {
-      return { ok: false, error: '这不是《衣间小日子》的存档' };
+      return { ok: false, error: '这不是《小店衣橱》的存档' };
     }
     var s = payload.state;
     if (!s || typeof s !== 'object' || Array.isArray(s)) {

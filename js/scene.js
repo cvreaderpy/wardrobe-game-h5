@@ -1,4 +1,4 @@
-/* 衣间小日子 — 2.5D 店铺舞台、全身顾客、过肩店主 */
+/* 小店衣橱 — 2.5D 店铺舞台、全身顾客、过肩店主 */
 (function () {
   var D = window.GAME_DATA;
   var Scene = {};

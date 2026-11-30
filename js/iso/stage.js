@@ -1,4 +1,4 @@
-/* 衣间小日子 — 等距矢量舞台 */
+/* 小店衣橱 — 等距矢量舞台 */
 (function () {
   var Iso = window.Iso;
   var D = window.GAME_DATA;

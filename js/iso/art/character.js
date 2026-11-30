@@ -1,4 +1,4 @@
-/* 衣间小日子 — 等距人物（矢量拆件） */
+/* 小店衣橱 — 等距人物（矢量拆件） */
 (function () {
   var Iso = window.Iso;
   var D = Iso.draw;

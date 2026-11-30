@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#F7F1E8">
-  <meta name="description" content="衣间小日子：7 天服装小店经营挑战。进货、陈列、搭配、卖货，靠审美养活自己。">
-  <title>衣间小日子 · 7 天开店挑战</title>
+  <meta name="description" content="小店衣橱：7 天服装小店经营挑战。进货、陈列、搭配、卖货，靠审美养活自己。">
+  <title>小店衣橱 · 7 天开店挑战</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNDOTdCNjMiLz4KICA8cGF0aCBkPSJNMzIgMTZjLTMgMC01IDItNSA0IDAgMS41IDEgMi42IDIuNCAzLjFWMjciIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRjlFRiIgc3Ryb2tlLXdpZHRoPSIzLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0zMiAyN0wxMyA0MXEtMS42IDEuNCAwIDIuOGgzOHExLjYtMS40IDAtMi44WiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGOUVGIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0yMyA0OWgxOCIgc3Ryb2tlPSIjRkZGOUVGIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=">
   <style>
-/* 衣间小日子 — 2D 扁平手账风 */
+/* 小店衣橱 — 2D 扁平手账风 */
 :root {
   --cream: #F7F1E8;
   --paper: #FFFDF8;
@@ -6393,7 +6393,7 @@ body.prep-active .debug-panel {
 
   <script>window.__WARDROBE_SINGLE_FILE__ = true; window.__WARDROBE_H5_BUILD__ = true;</script>
   <script>
-/* 衣间小日子 — 静态数据 */
+/* 小店衣橱 — 静态数据 */
 (function () {
   var D = {};
 
@@ -7437,7 +7437,7 @@ body.prep-active .debug-panel {
 
 </script>
   <script>
-/* 衣间小日子 — 家具数据与程序化图形 */
+/* 小店衣橱 — 家具数据与程序化图形 */
 (function () {
   var D = window.GAME_DATA;
 
@@ -7642,7 +7642,7 @@ body.prep-active .debug-panel {
 
 </script>
   <script>
-/* 衣间小日子 — 顾客对话、语气偏好与即时反应 */
+/* 小店衣橱 — 顾客对话、语气偏好与即时反应 */
 (function () {
   var D = window.GAME_DATA;
 
@@ -8253,12 +8253,13 @@ body.prep-active .debug-panel {
 
 </script>
   <script>
-/* 衣间小日子 — 经营与搭配引擎 */
+/* 小店衣橱 — 经营与搭配引擎 */
 (function () {
   var D = window.GAME_DATA;
+  // 内部存档标识故意不改名，老玩家存档和已导出的 JSON 仍可识别。
   var SAVE_KEY = 'yijian_xiaorizi_save_v1';
   var SAVE_BACKUP_KEY = SAVE_KEY + '_backup';
-  var VERSION = 18;
+  var VERSION = 19;
   var SAVE_WARN_BYTES = 1024 * 1024;   // 超过就提示，为 IndexedDB 决策留数据
   var SAVE_EXPORT_APP = 'yijian-xiaorizi';
   var SAVE_IMPORT_MAX_BYTES = 8 * 1024 * 1024;
@@ -8736,6 +8737,14 @@ body.prep-active .debug-panel {
 
       if (s.ui && typeof s.ui === 'object') { s.ui.itemColors = colors; }
       else { s.itemColors = colors; }
+    },
+
+    // v18 → v19：游戏更名，只迁移仍使用旧默认店名的存档。
+    19: function (s) {
+      var current = peek(s, 'shopName');
+      if (current !== '衣间小日子') { return; }
+      if (s.core && typeof s.core === 'object') { s.core.shopName = '小店衣橱'; }
+      else { s.shopName = '小店衣橱'; }
     }
   };
 
@@ -8776,7 +8785,7 @@ body.prep-active .debug-panel {
     var s = {
       version: VERSION,
       core: {
-        shopName: (shopName || '衣间小日子').slice(0, 10),
+        shopName: (shopName || '小店衣橱').slice(0, 10),
         seed: Math.floor(Math.random() * 1000000000) || 1234567,
         rngState: 0,
         day: 1,
@@ -9013,7 +9022,7 @@ body.prep-active .debug-panel {
     if (typeof s.cash !== 'number') { s.cash = 12000; }
     if (typeof s.reputation !== 'number') { s.reputation = 50; }
     if (typeof s.fans !== 'number') { s.fans = 0; }
-    if (!s.shopName) { s.shopName = '衣间小日子'; }
+    if (!s.shopName) { s.shopName = '小店衣橱'; }
     if (typeof s.weatherPrepDay !== 'number') { s.weatherPrepDay = 0; }
     if (s.weatherPrepId === undefined) { s.weatherPrepId = null; }
     if (!Array.isArray(s.queue)) { s.queue = []; }
@@ -9142,7 +9151,7 @@ body.prep-active .debug-panel {
       var s = JSON.parse(raw);
       if (!s || !isSupportedVersion(s.version)) { return null; }
       return {
-        shopName: peek(s, 'shopName') || '衣间小日子',
+        shopName: peek(s, 'shopName') || '小店衣橱',
         day: peek(s, 'day') || 1,
         cash: peek(s, 'cash') || 0,
         completed: !!peek(s, 'completed')
@@ -9203,7 +9212,7 @@ body.prep-active .debug-panel {
       return { ok: false, error: '文件不是有效的 JSON' };
     }
     if (!payload || payload.app !== SAVE_EXPORT_APP) {
-      return { ok: false, error: '这不是《衣间小日子》的存档' };
+      return { ok: false, error: '这不是《小店衣橱》的存档' };
     }
     var s = payload.state;
     if (!s || typeof s !== 'object' || Array.isArray(s)) {
@@ -15765,7 +15774,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 2.5D 等距基础：投影、调色板 */
+/* 小店衣橱 — 2.5D 等距基础：投影、调色板 */
 (function () {
   var Iso = window.Iso = window.Iso || {};
 
@@ -15874,7 +15883,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 等距矢量绘制小工具 */
+/* 小店衣橱 — 等距矢量绘制小工具 */
 (function () {
   var Iso = window.Iso;
 
@@ -15941,7 +15950,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — SVG → Pixi 纹理缓存 */
+/* 小店衣橱 — SVG → Pixi 纹理缓存 */
 (function () {
   var Iso = window.Iso;
   var cache = {};
@@ -16130,7 +16139,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 店外四季风景（背景 / 橱窗） */
+/* 小店衣橱 — 店外四季风景（背景 / 橱窗） */
 (function () {
   var Iso = window.Iso;
   Iso.art = Iso.art || {};
@@ -16493,7 +16502,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 等距房间（矢量） */
+/* 小店衣橱 — 等距房间（矢量） */
 (function () {
   var Iso = window.Iso;
   var D = Iso.draw;
@@ -16739,7 +16748,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 等距家具（矢量） */
+/* 小店衣橱 — 等距家具（矢量） */
 (function () {
   var Iso = window.Iso;
   var D = Iso.draw;
@@ -17197,7 +17206,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 全部单品的服装结构配置
+/* 小店衣橱 — 全部单品的服装结构配置
  *
  * s     silhouette 轮廓
  * m     material   材质
@@ -17489,7 +17498,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 参数化服装渲染
+/* 小店衣橱 — 参数化服装渲染
  *
  * 目标：同一套代码，既能画 40px 的店里小人，也能画 320px 的试衣镜大图。
  * 画法参考棚拍服装图：弱描边、四阶明暗、布料图案、结构线。
@@ -19232,7 +19241,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 等距人物（矢量拆件） */
+/* 小店衣橱 — 等距人物（矢量拆件） */
 (function () {
   var Iso = window.Iso;
   var D = Iso.draw;
@@ -19752,7 +19761,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 店猫（矢量拆件：身体 / 头 / 尾巴 / 影子） */
+/* 小店衣橱 — 店猫（矢量拆件：身体 / 头 / 尾巴 / 影子） */
 (function () {
   var Iso = window.Iso;
   var D = Iso.draw;
@@ -19945,7 +19954,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 店里的比熊（矢量拆件：身体 / 头 / 尾巴 / 影子） */
+/* 小店衣橱 — 店里的比熊（矢量拆件：身体 / 头 / 尾巴 / 影子） */
 (function () {
   var Iso = window.Iso;
   var D = Iso.draw;
@@ -20207,7 +20216,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 店内环境动效（浮尘 / 窗外天气 / 挂钟 / 吊灯光晕 / 钟摆） */
+/* 小店衣橱 — 店内环境动效（浮尘 / 窗外天气 / 挂钟 / 吊灯光晕 / 钟摆） */
 (function () {
   var Iso = window.Iso;
   var D = Iso.draw;
@@ -20623,7 +20632,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 店猫行为：打盹 / 巡店 / 看顾客 / 蹭人 */
+/* 小店衣橱 — 店猫行为：打盹 / 巡店 / 看顾客 / 蹭人 */
 (function () {
   var Iso = window.Iso;
   if (!Iso) { return; }
@@ -21073,7 +21082,7 @@ Deprecated since v${r}`),console.warn(i))),ty[t]=!0}async function mR(r,t,e=200)
 
 </script>
   <script>
-/* 衣间小日子 — 比熊行为：巡店 / 看顾客 / 讨零食 / 打盹 / 蹭人 */
+/* 小店衣橱 — 比熊行为：巡店 / 看顾客 / 讨零食 / 打盹 / 蹭人 */
 (function () {
   var Iso = window.Iso;
   if (!Iso) { return; }
@@ -30907,7 +30916,7 @@ window.AI_OFFLINE = {
 
 </script>
   <script>
-/* 衣间小日子 — 离线 AI 图层合成
+/* 小店衣橱 — 离线 AI 图层合成
  *
  * 运行时不请求任何服务：只把 assets/hd/offline 里的 WebP 图层
  * 按 manifest.js 的偏移叠在统一底图上。
@@ -31349,7 +31358,7 @@ window.AI_OFFLINE = {
 
 </script>
   <script>
-/* 衣间小日子 — 等距矢量舞台 */
+/* 小店衣橱 — 等距矢量舞台 */
 (function () {
   var Iso = window.Iso;
   var D = window.GAME_DATA;
@@ -33658,7 +33667,7 @@ window.AI_OFFLINE = {
 
 </script>
   <script>
-/* 衣间小日子 — 2.5D 店铺舞台、全身顾客、过肩店主 */
+/* 小店衣橱 — 2.5D 店铺舞台、全身顾客、过肩店主 */
 (function () {
   var D = window.GAME_DATA;
   var Scene = {};
@@ -34926,7 +34935,7 @@ window.AI_OFFLINE = {
 
 </script>
   <script>
-/* 衣间小日子 — 界面与绘制 */
+/* 小店衣橱 — 界面与绘制 */
 (function () {
   var D = window.GAME_DATA;
   var E = window.Engine;
@@ -35608,7 +35617,7 @@ window.AI_OFFLINE = {
       rug +
       cat +
       '</svg>' +
-      '<div class="store-sign">' + esc(state && state.shopName ? state.shopName : '衣间小日子') + '</div>' +
+      '<div class="store-sign">' + esc(state && state.shopName ? state.shopName : '小店衣橱') + '</div>' +
       '<div class="store-weather">' + esc(weather.icon + ' ' + weather.name) + '</div>' +
       '</div>';
   }
@@ -35617,11 +35626,11 @@ window.AI_OFFLINE = {
 
   function header(s, title) {
     if (!s) {
-      return '<div class="topbar"><div class="brand-mini">衣间小日子</div>' +
+      return '<div class="topbar"><div class="brand-mini">小店衣橱</div>' +
         '<div class="pill-row"><span class="pill">7 天开店</span></div></div>';
     }
     return '<div class="topbar">' +
-      '<div class="brand-mini">' + esc(title || '衣间小日子') + '</div>' +
+      '<div class="brand-mini">' + esc(title || '小店衣橱') + '</div>' +
       '<div class="pill-row">' +
       '<button type="button" class="pill wardrobe-pill" data-action="open-wardrobe">衣橱 ' + E.getInventoryCount() + '</button>' +
       '<span class="pill season-pill">' + esc(E.getSeason(s.day).name) + ' ' + E.getDayInSeason(s.day) + '/' + s.maxDay + '</span>' +
@@ -36898,10 +36907,10 @@ window.AI_OFFLINE = {
 
   UI.screens.title = function () {
     var preview = E.getSavePreview();
-    var name = preview ? preview.shopName : '衣间小日子';
+    var name = preview ? preview.shopName : '小店衣橱';
     return '<div class="title-hero">' +
       '<span class="title-badge">7 天开店挑战</span>' +
-      '<h1>衣间小日子</h1>' +
+      '<h1>小店衣橱</h1>' +
       '<p class="title-sub">一家小店，7 天一季，把日子过成自己喜欢的样子。</p>' +
       '<div class="title-store title-store2">' + (window.Scene && Scene.preview ? Scene.preview() : storeSvg({ shopName: name, day: 1, inventory: null })) + '</div>' +
       '</div>' +
@@ -39219,7 +39228,7 @@ window.AI_OFFLINE = {
 
     ctx.fillStyle = '#5B4636';
     ctx.font = 'bold 82px "PingFang SC","Microsoft YaHei",sans-serif';
-    ctx.fillText('衣间小日子', 540, 248);
+    ctx.fillText('小店衣橱', 540, 248);
 
     ctx.fillStyle = '#C97B63';
     ctx.font = 'bold 44px "PingFang SC","Microsoft YaHei",sans-serif';
@@ -39279,7 +39288,7 @@ window.AI_OFFLINE = {
 
     ctx.fillStyle = '#8B7B6C';
     ctx.font = '24px "PingFang SC","Microsoft YaHei",sans-serif';
-    ctx.fillText('我在小红书开了一家小店 · 搜索「衣间小日子」', 540, 1320);
+    ctx.fillText('我在小红书开了一家小店 · 搜索「小店衣橱」', 540, 1320);
 
     var dataUrl;
     try {
@@ -39326,7 +39335,7 @@ window.AI_OFFLINE = {
         UI.downloadShareImage();
         return;
       }
-      navigator.share({ files: [file], title: '衣间小日子', text: '我在衣间小日子开了一家店' })
+      navigator.share({ files: [file], title: '小店衣橱', text: '我在小店衣橱开了一家店' })
         .then(function () { UI.toast('已打开分享'); UI.closeModal(); })
         .catch(function (err) {
           if (err && err.name === 'AbortError') { return; }
@@ -39345,7 +39354,7 @@ window.AI_OFFLINE = {
     }
     UI.lastShareDataUrl = url;
     var s = E.state;
-    var day = s ? 'DAY ' + s.day + ' · ' + (E.state.shopName || '衣间小日子') : '衣间小日子';
+    var day = s ? 'DAY ' + s.day + ' · ' + (E.state.shopName || '小店衣橱') : '小店衣橱';
     UI.modal('<div class="modal-title">拍照留念</div>' +
       '<img src="' + url + '" alt="店铺照片" style="width:100%;display:block;margin-top:10px;border:2px solid #5B4636;border-radius:12px">' +
       '<div class="small muted" style="text-align:center;margin-top:6px">' + esc(day) + '</div>' +
@@ -39401,8 +39410,8 @@ window.AI_OFFLINE = {
     switch (action) {
       case 'start': {
         var nameInput = document.getElementById('shop-name');
-        var name = nameInput ? nameInput.value.trim() : '衣间小日子';
-        if (!name) { name = '衣间小日子'; }
+        var name = nameInput ? nameInput.value.trim() : '小店衣橱';
+        if (!name) { name = '小店衣橱'; }
         if (E.hasSave()) {
           UI.modal('<div class="modal-title">已经有存档了</div>' +
             '<div class="modal-body">重新开始会覆盖现在的进度。确定要开一家新店吗？</div>' +
@@ -39417,8 +39426,8 @@ window.AI_OFFLINE = {
       }
       case 'start-confirm': {
         var input2 = document.getElementById('shop-name');
-        var name2 = input2 ? input2.value.trim() : '衣间小日子';
-        if (!name2) { name2 = '衣间小日子'; }
+        var name2 = input2 ? input2.value.trim() : '小店衣橱';
+        if (!name2) { name2 = '小店衣橱'; }
         E.reset();
         E.startNew(name2);
         UI.closeModal();
@@ -40187,7 +40196,7 @@ window.AI_OFFLINE = {
 
 </script>
   <script>
-/* 衣间小日子 — 启动与事件 */
+/* 小店衣橱 — 启动与事件 */
 (function () {
   function boot() {
     if (!window.UI || !window.Engine) {

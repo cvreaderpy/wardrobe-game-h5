@@ -1,5 +1,5 @@
 /*
- * 衣间小日子 — Service Worker（由 tools/build-h5.mjs 生成，不要手改 dist/sw.js）
+ * 小店衣橱 — Service Worker（由 tools/build-h5.mjs 生成，不要手改 dist/sw.js）
  *
  * 策略：
  *   - 安装时只预缓存核心运行文件；AI 大图首次用到时按需缓存
@@ -12,7 +12,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'wardrobe-game-6386acabc3d3';
+var CACHE_VERSION = 'wardrobe-game-1285c34983e7';
 var ASSET_CACHE = 'wardrobe-assets-v29';
 var PRECACHE = [
   "./",

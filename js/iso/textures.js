@@ -1,4 +1,4 @@
-/* 衣间小日子 — SVG → Pixi 纹理缓存 */
+/* 小店衣橱 — SVG → Pixi 纹理缓存 */
 (function () {
   var Iso = window.Iso;
   var cache = {};

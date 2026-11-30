@@ -1,6 +1,6 @@
 # 离线版 / PWA 使用说明
 
-《衣间小日子》是纯静态 H5：没有后端、没有外部 CDN、没有远程字体。所有画面都用 Canvas / SVG 在本地绘制，运行时文件约 1.6MB（其中 Pixi 约 650KB）。
+《小店衣橱》是纯静态 H5：没有后端、没有外部 CDN、没有远程字体。所有画面都用 Canvas / SVG 在本地绘制，运行时文件约 1.6MB（其中 Pixi 约 650KB）。
 
 这份文档说明三种打开方式、存档怎么带走，以及 iOS / 微信里哪些事情做不到。
 
@@ -99,7 +99,7 @@ https://cvreaderpy.github.io/wardrobe-game-h5/wardrobe-game.html
 
 - **Android Chrome**：打开网址 → 菜单 → “安装应用” / “添加到主屏幕”
 - **iOS Safari**：打开网址 → 分享 → “添加到主屏幕”
-- **桌面 Chrome / Edge**：地址栏右侧安装图标，或菜单 → “安装衣间小日子”
+- **桌面 Chrome / Edge**：地址栏右侧安装图标，或菜单 → “安装小店衣橱”
 
 ### 离线
 
@@ -132,7 +132,7 @@ https://cvreaderpy.github.io/wardrobe-game-h5/wardrobe-game.html
 ```json
 {
   "app": "yijian-xiaorizi",
-  "version": 17,
+  "version": 19,
   "exportedAt": "2026-11-26T08:00:00.000Z",
   "state": { "...": "完整游戏状态" }
 }
@@ -141,7 +141,7 @@ https://cvreaderpy.github.io/wardrobe-game-h5/wardrobe-game.html
 导入时会：
 
 - 校验 `app`，拒绝其他游戏的 JSON
-- 校验版本：比当前版本新会拒绝；旧版本自动走迁移（v15 → v17 等）
+- 校验版本：比当前版本新会拒绝；旧版本自动走迁移（v15 → v19 等）
 - 覆盖前把当前存档写入备份 key，导错了还有机会找回
 - 设计款、自定义版型、32×32 印花、设计单都会保留
 

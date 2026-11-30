@@ -1,4 +1,4 @@
-/* 衣间小日子 — 店外四季风景（背景 / 橱窗） */
+/* 小店衣橱 — 店外四季风景（背景 / 橱窗） */
 (function () {
   var Iso = window.Iso;
   Iso.art = Iso.art || {};
