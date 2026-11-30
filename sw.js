@@ -12,7 +12,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'wardrobe-game-1285c34983e7';
+var CACHE_VERSION = 'wardrobe-game-cf5988389e8b';
 var ASSET_CACHE = 'wardrobe-assets-v29';
 var PRECACHE = [
   "./",

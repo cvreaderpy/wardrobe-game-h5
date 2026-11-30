@@ -31352,8 +31352,8 @@ window.AI_OFFLINE = {
 
   A.idsFor = function (selected) { return (selected || []).slice(); };
 
-  // 单文件版没有外置 assets/hd/offline，直接用矢量人物，避免先请求一轮坏图
-  if (window.__WARDROBE_SINGLE_FILE__) { A.failed = true; }
+  // 单文件版旁边通常仍有部署目录中的 assets/hd/offline，可以直接用 AI。
+  // 真正只分发一个 HTML 时，图片加载失败会由各页面的现有回退逻辑处理。
 })();
 
 </script>

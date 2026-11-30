@@ -226,7 +226,7 @@ https://cvreaderpy.github.io/wardrobe-game-h5/wardrobe-game.html
   Qwen-Image 重绘的 AI 产品图（最长边 256，懒加载），卡片角上有色卡，
   点「⌕」才加载细节图（服饰 384px / 包 768px）
 - 想更省：`?ai=fit` 只有试衣间用 AI；`?ai=off` 全部矢量；`?ai=all` 等同 people
-- 试衣间仍用全尺寸底图和衣服图层；图层 WebP 质量 86，体积比之前小约 20%
+- 试衣间仍用全尺寸底图和衣服图层；全尺寸试衣层使用无损 WebP，避免边缘光晕和透明杂色
 - 代码缓存和美术缓存分开：普通发版只清代码，试衣间图层不会重新下载
 - 触屏设备默认把矢量纹理封顶在 2×；还可以加 `?quality=low` 强制低画质
 - 低端机（`deviceMemory <= 2` 或核心数 <= 2）会自动使用低画质
@@ -268,7 +268,7 @@ python3 -m http.server 8080
 
 试衣间默认使用预生成的 AI 图层，完全离线，不需要 5090 服务。
 
-- `dist/` 文件夹版 / PWA / 本地服务器版：包含 `assets/hd/offline/`（约 14MB（颜色变体 `colorways/` 另约 7MB，只在试衣间换色时按需加载）：图层 + 5 档肤色层 + 156 套服饰图 + 腰腹皮肤层 + 49 张包 / 配饰 AI 产品图 + 62 个包 / 配饰 / 丝袜 worn 图层 + 色卡 + 按需细节图 + 默认安全裤 + 手臂层 + 15 张 AI 头像 + 15 张店内 AI 精灵 + 12 套店员 AI 精灵 + 店主/玩家手臂；共 218 件单品），AI 试衣间可用。
-- `dist/wardrobe-game.html` 单文件版：不包含 WebP 图层；检测不到资产时会自动回退到旧矢量人物。
-  想要 AI 试衣间，请用文件夹版，或把 `assets/hd/offline/` 放在单文件旁边。
+- `dist/` 文件夹版 / PWA / 本地服务器版：包含 `assets/hd/offline/`（约 28MB，颜色变体 `colorways/` 约 9MB，只在试衣间换色时按需加载；共 218 件单品），AI 试衣间可用。
+- `dist/wardrobe-game.html` 单文件版：不内嵌 WebP 图层，但旁边有 `assets/hd/offline/` 时会正常使用 AI。
+  真正只分发一个 HTML、附近没有素材时，会自动回退到矢量人物。
 
