@@ -268,8 +268,8 @@ python3 -m http.server 8080
 
 试衣间默认使用预生成的 AI 图层，完全离线，不需要 5090 服务。
 
-- `dist/` 文件夹版 / PWA / 本地服务器版：包含 `assets/hd/offline/`（约 28MB，颜色变体 `colorways/` 约 9MB，只在试衣间换色时按需加载；共 218 件单品），AI 试衣间可用。
+- `dist/` 文件夹版 / PWA / 本地服务器版：包含 `assets/hd/offline/`（约 44MB，颜色变体 `colorways/` 约 18MB，只在试衣间换色时按需加载；共 218 件单品），AI 试衣间可用。
 - `dist/wardrobe-game.html` 单文件版：不内嵌 WebP 图层，但旁边有 `assets/hd/offline/` 时会正常使用 AI。
   真正只分发一个 HTML、附近没有素材时，会自动回退到矢量人物。
-- 试衣间使用 Canvas 一次合成；手臂 / 鞋子 / 皮肤保留原始 Alpha，通用腿部皮肤层会补齐裤 / 裙与鞋之间的透明断层。
+- 试衣间使用 Canvas 一次合成：完整身体底图提供自然手臂和连续腿型，服装层只包含衣服，鞋独立绘制；不会再用纯色肢体或幽灵鞋补洞。
 

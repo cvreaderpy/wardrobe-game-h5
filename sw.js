@@ -12,8 +12,8 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'wardrobe-game-efbcecd5c04e';
-var ASSET_CACHE = 'wardrobe-assets-v30';
+var CACHE_VERSION = 'wardrobe-game-20e8c6928a14';
+var ASSET_CACHE = 'wardrobe-assets-v31';
 var PRECACHE = [
   "./",
   "./index.html",

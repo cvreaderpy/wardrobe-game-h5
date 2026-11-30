@@ -224,17 +224,28 @@
   }
 
   function pushSkin(layers, layer, tone, hose) {
+    // renderVersion 2 bases already contain the complete, tone-matched body.
+    // Garment assets are garment-only, so painting another skin layer would
+    // duplicate limbs and can reintroduce colour fringes.
+    if (window.AI_OFFLINE && AI_OFFLINE.renderVersion >= 2) { return; }
     if (!layer || !layer.skin || !layer.skin.tones) { return; }
     var file = layer.skin.tones[tone] || layer.skin.tones.t3;
     if (!file) { return; }
-    // The universal leg underlay already supplies ordinary exposed skin.  A
-    // hosiery layer still needs the garment-specific mask, but only as a colour
-    // overlay so the same leg pixels are not painted twice.
+    // Legacy manifests keep the old underlay / hosiery behaviour.
     if (!hose && window.AI_OFFLINE && AI_OFFLINE.legs) { return; }
     layers.push({
       file: file, x: layer.skin.x, y: layer.skin.y, w: layer.skin.w, h: layer.skin.h,
       hose: hose || null,
       overlayOnly: !!hose && !!(window.AI_OFFLINE && AI_OFFLINE.legs)
+    });
+  }
+
+  function pushHosiery(layers, id, colors, spec) {
+    var hose = entryFor('hosiery', id, colors);
+    if (!hose) { return; }
+    layers.push({
+      file: hose.file, x: hose.x, y: hose.y, w: hose.w, h: hose.h,
+      hose: spec, overlayOnly: true
     });
   }
 
@@ -247,21 +258,24 @@
     var cats = catOf(ids, colors);
     var extras = extrasOf(ids, colors);
     var layers = [];
-    // 底图只到躯干；先把按肤色映射的手臂/前臂垫在衣服下面，
-    // 短袖、无袖和连衣裙才不会露出空的前臂。
-    var arms = m.arms;
-    if (arms && arms.tones && arms.tones[tone]) {
-      layers.push({ file: arms.tones[tone], x: arms.x, y: arms.y, w: arms.w, h: arms.h });
-    }
-    var mid = m.midriff;
-    if (mid && mid.tones && mid.tones[tone]) {
-      layers.push({ file: mid.tones[tone], x: mid.x, y: mid.y, w: mid.w, h: mid.h });
-    }
-    // 通用腿部皮肤垫在衣服下面，补上长裤 / 裙子与鞋之间的透明断层。
-    var legs = m.legs;
-    if (legs && legs.tones) {
-      var legFile = legs.tones[tone] || legs.tones.t3;
-      if (legFile) { layers.push({ file: legFile, x: legs.x, y: legs.y, w: legs.w, h: legs.h }); }
+    var fullBody = m.renderVersion >= 2;
+    // Legacy manifests still need the separate limb underlays.  Version 2
+    // stores the complete natural body in the base image, including arms and
+    // ankles, so no reconstructed limb layers are added.
+    if (!fullBody) {
+      var arms = m.arms;
+      if (arms && arms.tones && arms.tones[tone]) {
+        layers.push({ file: arms.tones[tone], x: arms.x, y: arms.y, w: arms.w, h: arms.h });
+      }
+      var mid = m.midriff;
+      if (mid && mid.tones && mid.tones[tone]) {
+        layers.push({ file: mid.tones[tone], x: mid.x, y: mid.y, w: mid.w, h: mid.h });
+      }
+      var legs = m.legs;
+      if (legs && legs.tones) {
+        var legFile = legs.tones[tone] || legs.tones.t3;
+        if (legFile) { layers.push({ file: legFile, x: legs.x, y: legs.y, w: legs.w, h: legs.h }); }
+      }
     }
     // 丝袜 / 连裤袜：直接给「露出来的腿」那层皮肤上色。
     // 裙裤自己的 skin 图层本来就只覆盖露出的腿，所以不会盖住裙摆。
@@ -278,16 +292,19 @@
     if (cats.dresses) {
       var dress = entryFor('dresses', cats.dresses, colors);
       layers.push(dress);
-      pushSkin(layers, dress, tone, hoseSpec);
+      if (fullBody && hoseSpec) { pushHosiery(layers, extras.hosiery, colors, hoseSpec); }
+      else { pushSkin(layers, dress, tone, hoseSpec); }
     } else {
       if (cats.bottoms) {
         var bottom = entryFor('bottoms', cats.bottoms, colors);
         layers.push(bottom);
-        pushSkin(layers, bottom, tone, hoseSpec);
+        if (fullBody && hoseSpec) { pushHosiery(layers, extras.hosiery, colors, hoseSpec); }
+        else { pushSkin(layers, bottom, tone, hoseSpec); }
       } else if (def) {
         // 从裙子切到上衣、又没选下装时，默认补一条安全裤，避免下半身透明
         layers.push(def);
-        pushSkin(layers, def, tone, hoseSpec);
+        if (fullBody && hoseSpec) { pushHosiery(layers, extras.hosiery, colors, hoseSpec); }
+        else { pushSkin(layers, def, tone, hoseSpec); }
       }
       if (cats.tops) {
         var top = entryFor('tops', cats.tops, colors);
@@ -312,6 +329,11 @@
     if (cats.shoes) {
       var shoes = entryFor('shoes', cats.shoes, colors);
       if (shoes) { layers.push(shoes); }
+    } else if (fullBody) {
+      // The full body no longer bakes shoes into the base.  Keep the previous
+      // default footwear when the player has not selected a pair.
+      var defaultShoes = (m.defaults && m.defaults.shoes) || (m.shoes && m.shoes.s_sneaker);
+      if (defaultShoes) { layers.push(defaultShoes); }
     }
     return { base: b, tone: tone, layers: layers };
   };
