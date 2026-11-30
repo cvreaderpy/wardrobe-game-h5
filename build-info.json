@@ -1,8 +1,8 @@
 {
-  "builtAt": "2026-11-28T06:08:18.344Z",
-  "commit": "398d324",
-  "cacheVersion": "537239a3e4cb",
-  "assetVersion": 28,
+  "builtAt": "2026-11-30T03:55:38.997Z",
+  "commit": "8abc366",
+  "cacheVersion": "6386acabc3d3",
+  "assetVersion": 29,
   "precache": [
     "./",
     "./index.html",

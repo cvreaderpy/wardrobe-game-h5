@@ -98,56 +98,121 @@
     return m.base;
   }
 
-  function imgFor(layer, base, cls) {
-    if (!layer) { return ''; }
-    var prefix = window.AI_OFFLINE_BASE_PATH || '';
-    var left = (layer.x - base.x) / base.w * 100;
-    var top = (layer.y - base.y) / base.h * 100;
-    var w = layer.w / base.w * 100;
-    var h = layer.h / base.h * 100;
-    var pos = 'left:' + left.toFixed(4) + '%;top:' + top.toFixed(4) + '%;width:' + w.toFixed(4) + '%;height:' + h.toFixed(4) + '%';
-    var img = '<img class="' + (cls || '') + '" src="' + prefix + layer.file + '" alt="" ' +
-      'style="' + pos + '" ' +
-      'onload="AILook.layerReady(this)" ' +
-      'onerror="this.style.display=\'none\';AILook.layerReady(this)">';
+  // Canvas 合成：所有图层按底图坐标绘制一次，浏览器只缩放最终结果。
+  // 这样不会让每件衣服分别经过一次 CSS 缩放，避免边缘软化和层间错位。
+  A._frames = {};
+  A._frameSeq = 0;
 
-    if (!layer.hose) { return img; }
+  function loadImage(url) {
+    return new Promise(function (resolve, reject) {
+      var im = new Image();
+      im.decoding = 'async';
+      im.onload = function () { resolve(im); };
+      im.onerror = function () { reject(new Error('image load failed: ' + url)); };
+      im.src = url;
+    });
+  }
+
+  function hosePaint(layer) {
     var GD = window.GAME_DATA || {};
-    var hex = (GD.COLOR_HEX && GD.COLOR_HEX[layer.hose.color]) || '#2E2A27';
-    var kind = layer.hose.kind || 'tights';
-    var id = layer.hose.id || '';
+    var spec = layer.hose || {};
+    var hex = (GD.COLOR_HEX && GD.COLOR_HEX[spec.color]) || '#2E2A27';
+    var kind = spec.kind || 'tights';
+    var id = spec.id || '';
     var opacity = 0.9;
     if (id === 'h_sheer' || id === 'h_sheer_wine') { opacity = 0.55; }
     else if (id === 'h_legging') { opacity = 0.94; }
     else if (kind === 'knee' || kind === 'ankle' || kind === 'crew' || kind === 'overknee') { opacity = 0.95; }
-    var clip = '';
-    if (kind === 'knee') { clip = 'clip-path:inset(38% 0 0 0);-webkit-clip-path:inset(38% 0 0 0);'; }
-    if (kind === 'ankle') { clip = 'clip-path:inset(72% 0 0 0);-webkit-clip-path:inset(72% 0 0 0);'; }
-    if (kind === 'crew') { clip = 'clip-path:inset(55% 0 0 0);-webkit-clip-path:inset(55% 0 0 0);'; }
-    if (kind === 'overknee') { clip = 'clip-path:inset(12% 0 0 0);-webkit-clip-path:inset(12% 0 0 0);'; }
-    var paint = 'background:' + hex + ';opacity:' + opacity + ';';
-    if (kind === 'fishnet') {
-      paint = 'opacity:.92;background-image:' +
-        'repeating-linear-gradient(45deg,rgba(20,20,20,.78) 0 1px,transparent 1px 7px),' +
-        'repeating-linear-gradient(-45deg,rgba(20,20,20,.78) 0 1px,transparent 1px 7px);';
-    }
-    var mask = 'url(\'' + prefix + layer.file + '\')';
-    return img + '<span class="ai-hose" style="' + pos + ';' + paint + clip +
-      '-webkit-mask-image:' + mask + ';mask-image:' + mask + ';' +
-      '-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;"></span>';
+    var clipTop = 0;
+    if (kind === 'knee') { clipTop = 0.38; }
+    else if (kind === 'ankle') { clipTop = 0.72; }
+    else if (kind === 'crew') { clipTop = 0.55; }
+    else if (kind === 'overknee') { clipTop = 0.12; }
+    return { hex: hex, kind: kind, opacity: opacity, clipTop: clipTop };
   }
 
-  // 一张图加载完 / 失败都计数；全部到齐后整摞淡入，矢量垫底再淡出。
-  A.layerReady = function (img) {
-    var stack = img && img.parentNode;
-    if (!stack || !stack.getAttribute) { return; }
-    var total = parseInt(stack.getAttribute('data-total'), 10) || 0;
-    var loaded = (parseInt(stack.getAttribute('data-loaded'), 10) || 0) + 1;
-    stack.setAttribute('data-loaded', String(loaded));
-    if (loaded < total) { return; }
-    stack.classList.add('is-ready');
-    var frame = stack.parentNode;
-    if (frame && frame.classList) { frame.classList.add('is-ready'); }
+  function drawHose(ctx, im, layer, base) {
+    var x = layer.x - base.x;
+    var y = layer.y - base.y;
+    var w = layer.w;
+    var h = layer.h;
+    var spec = hosePaint(layer);
+    var off = document.createElement('canvas');
+    off.width = w;
+    off.height = h;
+    var octx = off.getContext('2d');
+    octx.drawImage(im, 0, 0, w, h);
+    octx.globalCompositeOperation = 'source-in';
+    octx.globalAlpha = spec.opacity;
+    octx.beginPath();
+    octx.rect(0, h * spec.clipTop, w, h * (1 - spec.clipTop));
+    octx.clip();
+    if (spec.kind === 'fishnet') {
+      octx.strokeStyle = 'rgba(20,20,20,.78)';
+      octx.lineWidth = 1;
+      for (var d = -h; d < w + h; d += 7) {
+        octx.beginPath();
+        octx.moveTo(d, 0);
+        octx.lineTo(d + h, h);
+        octx.moveTo(d, h);
+        octx.lineTo(d + h, 0);
+        octx.stroke();
+      }
+    } else {
+      octx.fillStyle = spec.hex;
+      octx.fillRect(0, 0, w, h);
+    }
+    ctx.drawImage(off, x, y, w, h);
+  }
+
+  A.mount = function (id) {
+    var job = A._frames[id];
+    var canvas = document.getElementById(id);
+    if (!job || !canvas) { delete A._frames[id]; return Promise.resolve(); }
+    var ctx = canvas.getContext && canvas.getContext('2d');
+    if (!ctx) {
+      if (window.UI && UI.lookError) { UI.lookError(canvas); }
+      delete A._frames[id];
+      return Promise.resolve();
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    var prefix = window.AI_OFFLINE_BASE_PATH || '';
+    var entries = [job.base].concat(job.layers);
+    return Promise.all(entries.map(function (entry) { return loadImage(prefix + entry.file); }))
+      .then(function (images) {
+        if (!canvas.parentNode) { delete A._frames[id]; return; }
+        var total = entries.length;
+        var loaded = 0;
+        function readyOne() {
+          loaded++;
+          canvas.setAttribute('data-loaded', String(loaded));
+        }
+        readyOne();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(images[0], 0, 0, job.base.w, job.base.h);
+        for (var i = 1; i < entries.length; i++) {
+          var layer = entries[i];
+          var im = images[i];
+          if (layer.hose) {
+            ctx.drawImage(im, layer.x - job.base.x, layer.y - job.base.y, layer.w, layer.h);
+            drawHose(ctx, im, layer, job.base);
+          } else {
+            ctx.drawImage(im, layer.x - job.base.x, layer.y - job.base.y, layer.w, layer.h);
+          }
+          readyOne();
+        }
+        canvas.setAttribute('data-loaded', String(total));
+        canvas.classList.add('is-ready');
+        var frame = canvas.parentNode;
+        if (frame && frame.classList) { frame.classList.add('is-ready'); }
+        delete A._frames[id];
+      })
+      .catch(function () {
+        if (!canvas.parentNode) { delete A._frames[id]; return; }
+        if (window.UI && UI.lookError) { UI.lookError(canvas); }
+        delete A._frames[id];
+      });
   };
 
   function toneFor(customerId) {
@@ -247,21 +312,22 @@
     opts = opts || {};
     var data = A.look(customerId, ids, opts.colors);
     if (!data) { return ''; }
-    opts = opts || {};
     var b = data.base;
+    var id = 'ai-look-' + (++A._frameSeq);
     var total = 1 + data.layers.length;
-    var body = '<img class="ai-base" src="' + (window.AI_OFFLINE_BASE_PATH || '') + b.file + '" alt="" ' +
-      'style="left:0;top:0;width:100%;height:100%" ' +
-      'onload="AILook.layerReady(this)" ' +
-      'onerror="if(window.UI&&UI.lookError)UI.lookError(this)">';
-    data.layers.forEach(function (l) { body += imgFor(l, b, 'ai-layer'); });
-    // 矢量全身图先垫底（data URI，零请求），AI 图层解码完再淡入。
+    A._frames[id] = data;
+    // 矢量全身图先垫底（data URI，零请求），Canvas 合成完成后整块淡入。
     var placeholder = opts.fallback
       ? '<img class="ai-look-vector" src="' + attr(opts.fallback) + '" alt="">'
       : '';
-    return '<div class="ai-look-frame" data-fallback="' + attr(opts.fallback || '') + '" style="aspect-ratio:' + b.w + '/' + b.h + '">' +
-      placeholder +
-      '<div class="ai-look-stack' + (opts.cls ? ' ' + opts.cls : '') + '" data-total="' + total + '" data-loaded="0">' + body + '</div></div>';
+    var canvas = '<canvas id="' + id + '" class="ai-look-stack' + (opts.cls ? ' ' + opts.cls : '') + '" ' +
+      'width="' + b.w + '" height="' + b.h + '" data-total="' + total + '" data-loaded="0" ' +
+      'role="img" aria-label="顾客试衣效果"></canvas>';
+    var html = '<div class="ai-look-frame" data-fallback="' + attr(opts.fallback || '') + '" style="aspect-ratio:' + b.w + '/' + b.h + '">' +
+      placeholder + canvas + '</div>';
+    // innerHTML 插入后下一次任务再挂载，保证 canvas 已进入 DOM。
+    setTimeout(function () { A.mount(id); }, 0);
+    return html;
   };
 
   A.failedPortraits = {};
