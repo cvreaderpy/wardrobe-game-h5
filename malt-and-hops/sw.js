@@ -11,7 +11,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'malt-hops-3e102618586b';
+var CACHE_VERSION = 'malt-hops-13a15896730b';
 var CACHE_PREFIX = 'malt-hops-';
 var PRECACHE = [
   './',
