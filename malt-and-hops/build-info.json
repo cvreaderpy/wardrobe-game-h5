@@ -1,9 +1,9 @@
 {
   "app": "malt-and-hops",
-  "version": "0.26.0",
-  "cacheVersion": "malt-hops-059806c6dc16",
-  "builtAt": "2026-12-04T04:17:26.315Z",
-  "sourceCommit": "e78dbae",
+  "version": "0.27.0",
+  "cacheVersion": "malt-hops-3e102618586b",
+  "builtAt": "2026-12-04T04:49:08.432Z",
+  "sourceCommit": "d809d93",
   "repo": "cvreaderpy/wardrobe-game-h5",
   "path": "malt-and-hops",
   "qrPage": "qr.html"
