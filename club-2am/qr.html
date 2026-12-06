@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0816" />
+<title>凌晨两点 · 2AM Club — 扫码手机体验</title>
+<style>
+  :root {
+    --bg: #0b0816;
+    --panel: #130e24;
+    --cyan: #00e5ff;
+    --magenta: #ff2a6d;
+    --gold: #ffb703;
+    --ink: #f4f1ff;
+    --dim: #9e96b8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    padding: 24px 16px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Courier New", ui-monospace, "PingFang SC", "Microsoft YaHei", monospace;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .card {
+    width: min(440px, 100%);
+    background: var(--panel);
+    border: 2px solid var(--cyan);
+    box-shadow: 6px 6px 0 var(--magenta);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+  }
+  .badge {
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    font-size: 11px;
+    padding: 2px 8px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    color: var(--ink);
+    text-shadow: 2px 2px 0 var(--magenta);
+  }
+  .sub {
+    margin: 0;
+    font-size: 12px;
+    color: var(--dim);
+    line-height: 1.5;
+  }
+  .qr-frame {
+    background: #ffffff;
+    padding: 10px;
+    border: 2px solid var(--gold);
+  }
+  .qr-frame img {
+    display: block;
+    width: 210px;
+    height: 210px;
+    image-rendering: pixelated;
+  }
+  .btn {
+    display: inline-block;
+    width: 100%;
+    background: #881337;
+    border: 2px solid var(--magenta);
+    color: #fff;
+    text-decoration: none;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .url {
+    font-size: 11px;
+    color: var(--cyan);
+    word-break: break-all;
+  }
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">NEC PC-9801 // MOBILE H5</div>
+    <h1>凌晨两点 · 2AM CLUB</h1>
+    <p class="sub">七夜现实都市悬疑 · 模糊点单 · 老港像素公寓<br />用手机微信 / 相机扫码即可直接开店</p>
+    <div class="qr-frame">
+      <img src="./qr.png" alt="2AM Club H5 QR Code" />
+    </div>
+    <a class="btn" href="./index.html">START SHIFT // 立即进入游戏 →</a>
+    <div class="url">https://cvreaderpy.github.io/wardrobe-game-h5/club-2am/</div>
+  </main>
+</body>
+</html>
