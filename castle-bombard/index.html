@@ -8,6 +8,8 @@
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0; background: #0b0f16; color: #e8eef7;
+    background-image: radial-gradient(1100px 520px at 50% -8%, #1c2c46 0%, rgba(11, 15, 22, 0) 70%);
+    background-attachment: fixed;
     font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
@@ -18,7 +20,9 @@
     grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   }
   .player {
-    background: #141b26; border: 2px solid transparent; border-radius: 12px;
+    background: linear-gradient(180deg, #18212f, #121926);
+    border: 2px solid transparent; border-radius: 12px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
     padding: 8px 10px; transition: border-color .2s, box-shadow .2s; min-width: 0;
   }
   .player.active { border-color: #ffd54f; box-shadow: 0 0 14px rgba(255, 213, 79, .25); }
@@ -32,15 +36,18 @@
   .hpfill { height: 100%; width: 100%; border-radius: 6px; background: var(--c); transition: width .25s; }
   .hpnum { font-size: 12px; color: #9fb0c8; margin-top: 4px; }
   .center {
-    flex: 0 0 132px; text-align: center; background: #141b26; border-radius: 12px;
+    flex: 0 0 132px; text-align: center;
+    background: linear-gradient(180deg, #18212f, #121926);
+    border-radius: 12px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
     padding: 8px; display: flex; flex-direction: column; justify-content: center;
   }
   .wind { font-size: 15px; font-weight: 700; color: #b3e5fc; }
   .round { font-size: 12px; color: #9fb0c8; margin-top: 2px; }
   .timer { font-size: 20px; font-weight: 800; color: #ffd54f; margin-top: 2px; }
   canvas {
-    display: block; width: 100%; height: auto; border-radius: 12px; background: #8ec9f0;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, .4); touch-action: manipulation;
+    display: block; width: 100%; height: auto; border-radius: 14px; background: #8ec9f0;
+    box-shadow: 0 10px 34px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .08);
+    touch-action: none; cursor: crosshair;
   }
   .itembar {
     display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
@@ -48,11 +55,16 @@
   }
   .itembar .label { font-size: 12px; color: #8fa1ba; margin-right: 4px; }
   .item {
-    padding: 6px 10px; font-size: 13px; min-height: 38px; border-radius: 8px;
+    padding: 6px 12px; font-size: 13px; min-height: 38px; border-radius: 19px;
     background: #1c2636; border: 1px solid #34425a; color: #cbd7e8;
+    transition: background .15s, border-color .15s, transform .1s, box-shadow .15s;
   }
+  .item:not(:disabled):hover { background: #24324a; border-color: #4d6287; }
   .item.support { border-color: #4a6fa5; background: #182638; }
-  .item.active { background: #b71c1c; border-color: #ff5252; color: #fff; }
+  .item.active {
+    background: linear-gradient(180deg, #e53935, #b71c1c); border-color: #ff8a80; color: #fff;
+    box-shadow: 0 0 14px rgba(255, 82, 82, .55);
+  }
   .itemdesc { font-size: 12px; color: #8fa1ba; margin: 6px 4px 0; min-height: 16px; }
   .controls {
     display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
@@ -67,8 +79,14 @@
     background: #263041; color: #e8eef7; border: 1px solid #3a475c; border-radius: 10px;
     padding: 10px 14px; font-size: 15px; font-weight: 700; cursor: pointer; min-height: 44px;
   }
+  button { transition: filter .15s, transform .1s; }
+  button:not(:disabled):hover { filter: brightness(1.12); }
+  button:not(:disabled):active { transform: translateY(1px); }
   button:disabled { opacity: .4; cursor: not-allowed; }
-  button.primary { background: linear-gradient(180deg, #ffb74d, #f57c00); color: #201400; border: none; padding: 10px 24px; }
+  button.primary {
+    background: linear-gradient(180deg, #ffc46b, #f57c00); color: #201400; border: none;
+    padding: 10px 24px; box-shadow: 0 4px 14px rgba(245, 124, 0, .35);
+  }
   .hint { font-size: 12px; color: #7f8ea6; margin-top: 8px; text-align: center; line-height: 1.6; }
   .modal {
     position: fixed; inset: 0; background: rgba(6, 9, 15, .74);
@@ -133,7 +151,7 @@
   </div>
 
   <div class="hint">
-    本地同屏 / 人机对战 · 拖动滑条设置角度与力度后点「发射」<br>
+    在画面上按住拖拽瞄准（指针方向 = 角度，拖得越远力度越大），松手发射；也可用下方滑条微调<br>
     键盘：↑↓ 角度 · ←→ 力度 · Q 反向 · 空格 发射 · R 重开
   </div>
 </div>

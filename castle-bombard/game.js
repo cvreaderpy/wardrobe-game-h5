@@ -225,6 +225,9 @@ function newGame(config) {
     aiTimer: 0,
     weather: [],
     stars: [],
+    particles: [],
+    shake: 0,
+    drag: null,
   };
 
   for (let i = 0; i < n; i++) {
@@ -302,6 +305,7 @@ function startTurn(idx, wrap) {
   state.frozenTurn = false;
   state.shots = [];
   state.doneTrails = [];
+  state.drag = null;
 
   p.selectedItem = null;
   p.aimActive = false;
@@ -471,7 +475,64 @@ function spawnShot(p, angleRad, speed, prof) {
     age: 0,
     owner: p.idx,
     trail: [{ x: mx, y: my }],
+    emitT: 0,
   });
+}
+
+function spawnMuzzle(s) {
+  const len = Math.hypot(s.vx, s.vy) || 1;
+  const dx = s.vx / len;
+  const dy = s.vy / len;
+  for (let i = 0; i < 5; i++) {
+    const sp = 60 + Math.random() * 140;
+    const a = Math.atan2(dy, dx) + (Math.random() - 0.5) * 1.2;
+    state.particles.push({
+      type: 'spark', x: s.x, y: s.y,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      life: 0.18 + Math.random() * 0.16, age: 0,
+      size: 1.6 + Math.random() * 1.6, color: Math.random() < 0.5 ? '#ffe082' : '#ffb74d',
+    });
+  }
+  state.particles.push({
+    type: 'smoke', x: s.x, y: s.y, vx: dx * 30, vy: dy * 30 - 10,
+    life: 0.4, age: 0, size: 5, color: '#e0d4bc',
+  });
+}
+
+function spawnBurst(x, y, R) {
+  const n = Math.min(26, Math.round(10 + R * 0.25));
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 80 + Math.random() * 240;
+    state.particles.push({
+      type: 'spark', x, y,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+      life: 0.35 + Math.random() * 0.35, age: 0,
+      size: 2 + Math.random() * 2, color: Math.random() < 0.5 ? '#ffd54f' : '#ff7043',
+    });
+  }
+  for (let i = 0; i < 8; i++) {
+    state.particles.push({
+      type: 'smoke',
+      x: x + (Math.random() - 0.5) * 20,
+      y: y + (Math.random() - 0.5) * 20,
+      vx: (Math.random() - 0.5) * 40,
+      vy: -20 - Math.random() * 40,
+      life: 0.7 + Math.random() * 0.5, age: 0,
+      size: 8 + Math.random() * 10, color: '#9aa3b2',
+    });
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+    const sp = 120 + Math.random() * 180;
+    state.particles.push({
+      type: 'debris', x, y,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      life: 0.6 + Math.random() * 0.4, age: 0,
+      size: 2 + Math.random() * 2.5, rot: Math.random() * 6, vrot: (Math.random() - 0.5) * 12,
+      color: state.theme.ground[0],
+    });
+  }
 }
 
 function fire() {
@@ -497,9 +558,11 @@ function fire() {
       spawnShot(p, rad + off, speed, prof);
     }
   }
+  for (const s of state.shots) spawnMuzzle(s);
   p.aimActive = false;
   p.selectedItem = null;
   state.trajectoryPreview = null;
+  state.drag = null;
   state.phase = 'flying';
   syncUI();
 }
@@ -535,6 +598,17 @@ function updateShots(dt) {
       s.x += s.vx * h;
       s.y += s.vy * h;
       s.age += h;
+
+      // 飞行拖尾烟雾
+      s.emitT += h;
+      if (s.emitT > 0.035) {
+        s.emitT = 0;
+        state.particles.push({
+          type: 'smoke', x: s.x, y: s.y,
+          vx: -s.vx * 0.06, vy: -s.vy * 0.06 - 8,
+          life: 0.35, age: 0, size: 3 + Math.random() * 2, color: '#d8d2c2',
+        });
+      }
 
       const lastPt = s.trail[s.trail.length - 1];
       if (!lastPt || Math.hypot(s.x - lastPt.x, s.y - lastPt.y) > 5) {
@@ -604,6 +678,8 @@ function explode(x, y, s) {
   const CR = s.craterR * (state.theme.craterMul || 1);
 
   state.effects.push({ x, y, r: 4, max: R * 1.7, age: 0, life: 0.45 });
+  spawnBurst(x, y, R);
+  state.shake = Math.max(state.shake, 0.14 + R / 450);
   carveCrater(x, y, CR);
 
   const hitCastles = [];
@@ -854,6 +930,38 @@ function update(dt) {
     if (f.age >= f.life) state.floaters.splice(i, 1);
   }
 
+  // 粒子
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i];
+    p.age += dt;
+    if (p.age >= p.life) { state.particles.splice(i, 1); continue; }
+    if (p.type === 'spark') { p.vy += 520 * dt; p.vx *= 0.985; }
+    else if (p.type === 'debris') { p.vy += 760 * dt; p.rot += p.vrot * dt; }
+    else if (p.type === 'smoke') { p.vx *= 0.97; p.vy -= 8 * dt; p.size += 14 * dt; }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
+  if (state.particles.length > 420) state.particles.splice(0, state.particles.length - 420);
+
+  if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);
+
+  // 重伤城堡冒烟
+  if (state.phase !== 'over') {
+    for (const c of state.players) {
+      if (c.hp > 0 && c.hp < CFG.hpMax * 0.35 && Math.random() < dt * 5) {
+        state.particles.push({
+          type: 'smoke',
+          x: c.x + (Math.random() - 0.5) * 40,
+          y: c.baseY - 50 - Math.random() * 30,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -22 - Math.random() * 16,
+          life: 0.8 + Math.random() * 0.4, age: 0,
+          size: 4 + Math.random() * 4, color: '#6e7684',
+        });
+      }
+    }
+  }
+
   updateTimerUI();
 }
 
@@ -1022,6 +1130,83 @@ window.addEventListener('keydown', (e) => {
     if (state.phase === 'aim') syncUI();
   }
 });
+
+// ---------- 鼠标 / 触摸拖拽瞄准 ----------
+function canvasPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left) * (W / rect.width),
+    y: (e.clientY - rect.top) * (H / rect.height),
+  };
+}
+
+function aimFromPointer(px, py) {
+  if (!canPlayerAct()) return;
+  const p = curPlayer();
+  const pivot = cannonPivot(p);
+  const dx = px - pivot.x;
+  const dy = py - pivot.y;
+  if (dx > 8) p.facing = 1;
+  else if (dx < -8) p.facing = -1;
+  const fx = Math.max(1, dx * p.facing);
+  const up = -dy;
+  p.angle = clamp(Math.round(Math.atan2(up, fx) * 180 / Math.PI), 0, 90);
+  const dist = Math.hypot(dx, dy);
+  p.power = clamp(Math.round(dist / 2.6), 10, 100);
+  syncUI();
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!canPlayerAct()) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (state.drag && state.drag.active) return;
+  e.preventDefault();
+  const pos = canvasPos(e);
+  state.drag = {
+    active: true,
+    moved: false,
+    startX: pos.x,
+    startY: pos.y,
+    x: pos.x,
+    y: pos.y,
+    pointerId: e.pointerId,
+  };
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!state.drag || !state.drag.active) return;
+  if (state.drag.pointerId !== e.pointerId) return;
+  const pos = canvasPos(e);
+  state.drag.x = pos.x;
+  state.drag.y = pos.y;
+  if (!state.drag.moved) {
+    if (Math.hypot(pos.x - state.drag.startX, pos.y - state.drag.startY) > 8) {
+      state.drag.moved = true;
+    } else {
+      return;
+    }
+  }
+  e.preventDefault();
+  aimFromPointer(pos.x, pos.y);
+});
+
+function endDrag(fireIt) {
+  if (!state.drag || !state.drag.active) return;
+  const moved = state.drag.moved;
+  state.drag = null;
+  if (fireIt && moved && canPlayerAct()) fire();
+  else syncUI();
+}
+
+canvas.addEventListener('pointerup', (e) => {
+  if (!state.drag || !state.drag.active) return;
+  if (state.drag.pointerId !== e.pointerId) return;
+  e.preventDefault();
+  endDrag(true);
+});
+
+canvas.addEventListener('pointercancel', () => endDrag(false));
 
 // ---------- 主循环 ----------
 let last = performance.now();
