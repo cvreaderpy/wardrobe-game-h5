@@ -1,0 +1,424 @@
+'use strict';
+
+const M = Phaser.Physics.Matter.Matter;
+
+// ---------- 启动场景：程序化生成全部纹理 ----------
+class BootScene extends Phaser.Scene {
+  constructor() { super('Boot'); }
+  create() {
+    createAllTextures(this);
+    this.scene.start('Main');
+  }
+}
+
+// ---------- 主场景：Phaser 3 + Matter.js ----------
+class MainScene extends Phaser.Scene {
+  constructor() { super('Main'); }
+
+  create() {
+    sceneRef = this;
+    this.cameras.main.setBackgroundColor('#0d1420');
+    this.bg = this.add.image(W / 2, H / 2, 'bg_jungle').setDepth(0);
+    this.cloudImgs = [];
+    this.weather = null;
+    this.buildSprites = [];
+    this.buildGfx = null;
+    this.buildGhost = null;
+    this.previewGfx = this.add.graphics().setDepth(12);
+    this.aimLabel = this.add.text(0, 0, '', {
+      fontFamily: '"PingFang SC","Microsoft YaHei",sans-serif',
+      fontSize: '14px', fontStyle: 'bold', color: '#ffd54f',
+      backgroundColor: 'rgba(10,14,22,0.82)', padding: { x: 8, y: 4 },
+    }).setDepth(22).setVisible(false);
+    this.banner = this.add.text(W / 2, 150, '', {
+      fontFamily: '"PingFang SC","Microsoft YaHei",sans-serif',
+      fontSize: '40px', fontStyle: 'bold', color: '#ffffff',
+      stroke: '#1a2233', strokeThickness: 8,
+    }).setOrigin(0.5).setDepth(30).setAlpha(0);
+    this.toDestroy = [];
+    this.debrisEmitters = {};
+
+    this.setupEmitters();
+    this.setupPhysics();
+    this.bindInput();
+    initUI();
+    this.startSession({ mode: 'pvp', themeId: 'random' });
+    showMenu();
+  }
+
+  setupEmitters() {
+    this.pSpark = this.add.particles(0, 0, 'px_spark', {
+      emitting: false, lifespan: { min: 280, max: 620 }, speed: { min: 90, max: 380 },
+      angle: { min: 0, max: 360 }, gravityY: 420, scale: { start: 0.55, end: 0.05 },
+      alpha: { start: 1, end: 0 }, blendMode: 'ADD',
+    }).setDepth(16);
+    this.pFire = this.add.particles(0, 0, 'px_glow', {
+      emitting: false, lifespan: { min: 200, max: 420 }, speed: { min: 10, max: 110 },
+      scale: { start: 0.5, end: 1.6, ease: 'Quad.out' }, alpha: { start: 0.9, end: 0 },
+      tint: [0xfff3c4, 0xffcf6b, 0xffb347, 0xff7043, 0xff5722], blendMode: 'ADD',
+    }).setDepth(15);
+    this.pSmoke = this.add.particles(0, 0, 'px_smoke', {
+      emitting: false, lifespan: { min: 420, max: 850 }, speed: { min: 15, max: 80 },
+      angle: { min: 190, max: 350 }, scale: { start: 0.28, end: 1.15 },
+      alpha: { start: 0.5, end: 0 }, tint: [0x9aa3b2, 0xd8d2c2, 0x6e7684],
+    }).setDepth(14);
+    this.pTrail = this.add.particles(0, 0, 'px_glow', {
+      emitting: false, lifespan: { min: 160, max: 280 }, speed: { min: 4, max: 22 },
+      scale: { start: 0.34, end: 0.04 }, alpha: { start: 0.95, end: 0 },
+      tint: [0xfff3c4, 0xffd06b, 0xff9a3c], blendMode: 'ADD',
+    }).setDepth(15);
+  }
+
+  debrisEmitter(tex) {
+    if (!this.debrisEmitters[tex]) {
+      this.debrisEmitters[tex] = this.add.particles(0, 0, tex, {
+        emitting: false, lifespan: { min: 550, max: 1000 }, speed: { min: 80, max: 280 },
+        angle: { min: 185, max: 355 }, gravityY: 620, rotate: { min: 0, max: 360 },
+        scale: { min: 0.45, max: 0.95 }, alpha: { start: 1, end: 0.15 },
+      }).setDepth(13);
+    }
+    return this.debrisEmitters[tex];
+  }
+
+  setupPhysics() {
+    const ground = this.matter.add.rectangle(W / 2, CFG.groundY + 240, W + 800, 480, {
+      isStatic: true, friction: 1, label: 'ground',
+    });
+    ground.kind = 'ground';
+    this.groundBody = ground;
+    this.matter.world.on('collisionstart', this.onCollisionStart, this);
+  }
+
+  // ---------- 主题背景与天气 ----------
+  applyTheme(themeId) {
+    const theme = THEMES[themeId] || THEMES.jungle;
+    this.themeId = theme.id;
+    this.bg.setTexture('bg_' + theme.id);
+    for (const c of this.cloudImgs) c.destroy();
+    this.cloudImgs = [];
+    if (theme.id === 'jungle' || theme.id === 'desert' || theme.id === 'snow') {
+      for (let i = 0; i < 4; i++) {
+        const cx = Math.random() * (W + 200) - 100;
+        const cy = 40 + Math.random() * 120;
+        const img = this.add.image(cx, cy, 'px_smoke').setDepth(1)
+          .setScale(1.6 + Math.random() * 1.2, 0.5 + Math.random() * 0.25).setAlpha(0.75);
+        this.tweens.add({ targets: img, x: cx + 400, duration: 30000 + Math.random() * 20000, repeat: -1 });
+        this.cloudImgs.push(img);
+      }
+    }
+    if (this.weather) { this.weather.destroy(); this.weather = null; }
+    const w = theme.weather;
+    if (w === 'snow') {
+      this.weather = this.add.particles(0, 0, 'px_dot', {
+        x: { min: 0, max: W }, y: -10, lifespan: 9000, speedY: { min: 24, max: 52 }, speedX: { min: -22, max: 22 },
+        scale: { min: 0.28, max: 0.75 }, alpha: { start: 0.9, end: 0.45 }, frequency: 140, quantity: 1,
+      }).setDepth(9);
+    } else if (w === 'sand') {
+      this.weather = this.add.particles(0, 0, 'px_dot', {
+        x: -10, y: { min: 120, max: 500 }, lifespan: 6000, speedX: { min: 90, max: 200 }, speedY: { min: 2, max: 14 },
+        scale: { min: 0.16, max: 0.5 }, alpha: { start: 0.55, end: 0.1 }, tint: 0xe6c88a, frequency: 90, quantity: 1,
+      }).setDepth(9);
+    } else if (w === 'ember') {
+      this.weather = this.add.particles(0, 0, 'px_spark', {
+        x: { min: 0, max: W }, y: H + 10, lifespan: 6000, speedY: { min: -70, max: -24 }, speedX: { min: -20, max: 20 },
+        scale: { min: 0.12, max: 0.38 }, alpha: { start: 0.9, end: 0 }, blendMode: 'ADD', frequency: 120, quantity: 1,
+      }).setDepth(9);
+    } else if (w === 'firefly') {
+      this.weather = this.add.particles(0, 0, 'px_spark', {
+        x: { min: 0, max: W }, y: { min: 80, max: 460 }, lifespan: 5000,
+        speedX: { min: -16, max: 16 }, speedY: { min: -12, max: 12 },
+        scale: { min: 0.12, max: 0.34 }, alpha: { start: 0.9, end: 0 }, tint: 0xd4ff7a, blendMode: 'ADD',
+        frequency: 160, quantity: 1,
+      }).setDepth(9);
+    } else if (w === 'leaves') {
+      this.weather = this.add.particles(0, 0, 'debris_wood', {
+        x: { min: 0, max: W + 100 }, y: -10, lifespan: 7000, speedY: { min: 34, max: 70 }, speedX: { min: -50, max: -14 },
+        rotate: { min: 0, max: 360 }, scale: { min: 0.16, max: 0.34 }, alpha: { start: 0.85, end: 0.5 },
+        tint: 0x7ec850, frequency: 260, quantity: 1,
+      }).setDepth(9);
+    }
+  }
+
+  // ---------- 清理 ----------
+  clearBuildSprites() {
+    for (const s of this.buildSprites) s.destroy();
+    this.buildSprites = [];
+    if (this.buildGhost) { this.buildGhost.destroy(); this.buildGhost = null; }
+    if (this.buildGfx) { this.buildGfx.destroy(); this.buildGfx = null; }
+  }
+
+  clearBattleObjects() {
+    if (state) {
+      for (const s of (state.shots || [])) this.destroyShot(s);
+      state.shots = [];
+      for (const c of (state.castles || [])) {
+        for (const b of c.blocks) {
+          if (!b.removed) {
+            if (b.img && b.img.body) { try { this.matter.world.remove(b.img.body); } catch (e) {} }
+            if (b.img) b.img.destroy();
+            b.removed = true;
+          }
+        }
+        for (const h of c.heroes) {
+          if (!h.removed) {
+            if (h.img && h.img.body) { try { this.matter.world.remove(h.img.body); } catch (e) {} }
+            if (h.img) h.img.destroy();
+            h.removed = true;
+          }
+        }
+        if (c.chassis && !c.chassis.removed) {
+          try { this.matter.world.remove(c.chassis.body); } catch (e) {}
+          if (c.chassis.img) c.chassis.img.destroy();
+          c.chassis.removed = true;
+        }
+      }
+      state.castles = [];
+    }
+    this.toDestroy = [];
+    if (this.previewGfx) this.previewGfx.clear();
+    if (this.aimLabel) this.aimLabel.setVisible(false);
+  }
+
+  // ---------- 会话 ----------
+  startSession(config) {
+    const themeId = config.themeId === 'random'
+      ? THEME_IDS[Math.floor(Math.random() * THEME_IDS.length)]
+      : (THEMES[config.themeId] ? config.themeId : 'volcano');
+    this.clearBattleObjects();
+    this.clearBuildSprites();
+    this.applyTheme(themeId);
+    state = {
+      screen: 'build',
+      phase: 'build',
+      config: { mode: config.mode, themeId: config.themeId },
+      theme: THEMES[themeId],
+      build: null,
+      castles: [],
+      p1Data: null,
+      p2Data: null,
+      turn: 0,
+      round: 1,
+      shots: [],
+      activeHeroIds: [null, null],
+      aimHero: null,
+      aimMuzzle: null,
+      aimAngle: 45,
+      aimPower: 65,
+      aimFacing: 1,
+      drag: null,
+      previewPts: null,
+      winner: null,
+      settleTimer: 0,
+      aiPlanned: false,
+      aiTimer: 0,
+      uiDirty: false,
+    };
+    this.startBuild(0, null);
+  }
+
+  // ---------- 建造模式 ----------
+  startBuild(side, opts) {
+    this.clearBattleObjects();
+    this.clearBuildSprites();
+    const data = defaultBuildData();
+    state.screen = 'build';
+    state.phase = 'build';
+    state.drag = null;
+    state.previewPts = null;
+    state.build = {
+      side,
+      layout: data.layout,
+      heroes: data.heroes,
+      selected: { kind: 'block', id: 'stone' },
+      hover: null,
+      hoverValid: false,
+      p1Data: opts && opts.p1Data ? opts.p1Data : null,
+    };
+    UI.buildPanel.style.display = '';
+    UI.battlePanel.style.display = 'none';
+    UI.battleHud.style.display = 'none';
+    UI.overBar.style.display = 'none';
+    setBuildHint('选择下方方块/英雄，点击网格放置；再点已有的方块可覆盖；橡皮擦可删除');
+    this.renderBuildPreview();
+    updateBuildUI();
+    this.showBanner(`${TEAMS[side].name} · 建造城堡`);
+  }
+
+  addStaticCastleImages(side, data, arr) {
+    const originX = CASTLE_X[side], originY = ORIGIN_Y;
+    const chImg = this.add.image(originX + CASTLE_W / 2, originY + CFG.rows * CELL - 4,
+      side === 0 ? 'chassis_blue' : 'chassis_red').setOrigin(0.5, 0).setDepth(4).setAlpha(0.92);
+    arr.push(chImg);
+    for (const [key, type] of data.layout) {
+      const parts = key.split(',');
+      const c = +parts[0], r = +parts[1];
+      const img = this.add.image(originX + c * CELL + CELL / 2, originY + r * CELL + CELL / 2,
+        this.blockTexture(type, side)).setDepth(5);
+      arr.push(img);
+    }
+    for (const hp of data.heroes) {
+      const img = this.add.image(originX + hp.c * CELL + CELL / 2, originY + (hp.r + 1) * CELL - 2,
+        `hero_${side}_${hp.id}`).setOrigin(0.5, 1).setDepth(7);
+      arr.push(img);
+    }
+  }
+
+  renderBuildPreview() {
+    this.clearBuildSprites();
+    if (!state.build) return;
+    const B = state.build;
+    if (B.side === 1 && B.p1Data) {
+      this.addStaticCastleImages(0, B.p1Data, this.buildSprites);
+    }
+    const originX = CASTLE_X[B.side], originY = ORIGIN_Y;
+    const chImg = this.add.image(originX + CASTLE_W / 2, originY + CFG.rows * CELL - 4,
+      B.side === 0 ? 'chassis_blue' : 'chassis_red').setOrigin(0.5, 0).setDepth(4);
+    this.buildSprites.push(chImg);
+    for (const [key, type] of B.layout) {
+      const parts = key.split(',');
+      const c = +parts[0], r = +parts[1];
+      const img = this.add.image(originX + c * CELL + CELL / 2, originY + r * CELL + CELL / 2,
+        this.blockTexture(type, B.side)).setDepth(5);
+      this.buildSprites.push(img);
+    }
+    for (const h of B.heroes) {
+      const img = this.add.image(originX + h.c * CELL + CELL / 2, originY + (h.r + 1) * CELL - 2,
+        `hero_${B.side}_${h.id}`).setOrigin(0.5, 1).setDepth(7);
+      this.buildSprites.push(img);
+    }
+    this.buildGfx = this.add.graphics().setDepth(8);
+    this.drawBuildGrid();
+    this.updateBuildGhost();
+  }
+
+  drawBuildGrid() {
+    if (!this.buildGfx || !state.build) return;
+    const B = state.build;
+    const g = this.buildGfx;
+    g.clear();
+    const ox = CASTLE_X[B.side], oy = ORIGIN_Y;
+    g.fillStyle(0x0a101c, 0.22);
+    g.fillRect(ox, oy, CFG.cols * CELL, CFG.rows * CELL);
+    g.lineStyle(1, 0xffffff, 0.32);
+    for (let c = 0; c <= CFG.cols; c++) {
+      const x = ox + c * CELL;
+      for (let y = 0; y < CFG.rows * CELL; y += 10) {
+        g.lineBetween(x, oy + y, x, oy + Math.min(y + 5, CFG.rows * CELL));
+      }
+    }
+    for (let r = 0; r <= CFG.rows; r++) {
+      const y = oy + r * CELL;
+      for (let x = 0; x < CFG.cols * CELL; x += 10) {
+        g.lineBetween(ox + x, y, ox + Math.min(x + 5, CFG.cols * CELL), y);
+      }
+    }
+    if (B.hover) {
+      const hx = ox + B.hover.c * CELL, hy = oy + B.hover.r * CELL;
+      g.fillStyle(B.hoverValid ? 0x81c784 : 0xe57373, 0.35);
+      g.fillRect(hx, hy, CELL, CELL);
+      g.lineStyle(2.5, B.hoverValid ? 0x81c784 : 0xe57373, 1);
+      g.strokeRect(hx + 1, hy + 1, CELL - 2, CELL - 2);
+    }
+  }
+
+  updateBuildGhost() {
+    if (this.buildGhost) { this.buildGhost.destroy(); this.buildGhost = null; }
+    const B = state.build;
+    if (!B || !B.hover || !B.hoverValid || !B.selected) return;
+    const sel = B.selected;
+    const ox = CASTLE_X[B.side], oy = ORIGIN_Y;
+    let img = null;
+    if (sel.kind === 'block') {
+      img = this.add.image(ox + B.hover.c * CELL + CELL / 2, oy + B.hover.r * CELL + CELL / 2,
+        this.blockTexture(sel.id, B.side)).setDepth(9).setAlpha(0.6);
+    } else if (sel.kind === 'hero') {
+      img = this.add.image(ox + B.hover.c * CELL + CELL / 2, oy + (B.hover.r + 1) * CELL - 2,
+        `hero_${B.side}_${sel.id}`).setOrigin(0.5, 1).setDepth(9).setAlpha(0.6);
+    }
+    this.buildGhost = img;
+  }
+
+  refreshBuildGhost() {
+    if (state && state.screen === 'build') {
+      this.drawBuildGrid();
+      this.updateBuildGhost();
+    }
+  }
+
+  buildCellAt(x, y) {
+    const B = state.build;
+    if (!B) return null;
+    const ox = CASTLE_X[B.side], oy = ORIGIN_Y;
+    const c = Math.floor((x - ox) / CELL);
+    const r = Math.floor((y - oy) / CELL);
+    if (c < 0 || c >= CFG.cols || r < 0 || r >= CFG.rows) return null;
+    return { c, r };
+  }
+
+  updateBuildHoverAt(x, y) {
+    const B = state.build;
+    if (!B) return;
+    const cell = this.buildCellAt(x, y);
+    if (!cell) {
+      B.hover = null;
+      B.hoverValid = false;
+    } else {
+      B.hover = cell;
+      B.hoverValid = validateBuildCell(cell.c, cell.r);
+    }
+    this.refreshBuildGhost();
+  }
+
+  showBanner(text) {
+    this.banner.setText(text).setAlpha(1).setScale(0.8).setY(150);
+    this.tweens.killTweensOf(this.banner);
+    this.tweens.add({ targets: this.banner, scale: 1, duration: 220, ease: 'Back.out' });
+    this.tweens.add({ targets: this.banner, alpha: 0, y: 118, delay: 650, duration: 350 });
+  }
+
+  // ---------- 输入 ----------
+  bindInput() {
+    this.input.on('pointerdown', (p) => {
+      if (UI.menu.classList.contains('show')) return;
+      if (state.screen === 'build') {
+        this.updateBuildHoverAt(p.x, p.y);
+        const cell = this.buildCellAt(p.x, p.y);
+        if (cell) clickBuildCell(cell.c, cell.r);
+        return;
+      }
+      if (!canHumanAct()) return;
+      if (state.drag && state.drag.active) return;
+      state.drag = { active: true, moved: false, startX: p.x, startY: p.y, x: p.x, y: p.y };
+    });
+    this.input.on('pointermove', (p) => {
+      if (UI.menu.classList.contains('show')) return;
+      if (state.screen === 'build') {
+        this.updateBuildHoverAt(p.x, p.y);
+        return;
+      }
+      if (!state.drag || !state.drag.active) return;
+      state.drag.x = p.x;
+      state.drag.y = p.y;
+      if (!state.drag.moved) {
+        if (Math.hypot(p.x - state.drag.startX, p.y - state.drag.startY) > 8) state.drag.moved = true;
+        else return;
+      }
+      this.aimFromPointer(p.x, p.y);
+    });
+    const end = () => {
+      if (!state || state.screen !== 'battle') return;
+      if (!state.drag || !state.drag.active) return;
+      const moved = state.drag.moved;
+      state.drag = null;
+      if (moved && canHumanAct()) {
+        fireActive();
+      } else {
+        state.previewPts = null;
+        if (this.previewGfx) this.previewGfx.clear();
+        if (this.aimLabel) this.aimLabel.setVisible(false);
+      }
+    };
+    this.input.on('pointerup', end);
+    this.input.on('pointerupoutside', end);
+  }
+}

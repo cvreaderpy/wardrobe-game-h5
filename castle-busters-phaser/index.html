@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>城堡爆破手 · Castle Busters（Phaser + Matter）</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: #0b0f16; color: #e8eef7;
+    background-image: radial-gradient(1100px 520px at 50% -8%, #1c2c46 0%, rgba(11, 15, 22, 0) 70%);
+    background-attachment: fixed;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 12px; }
+
+  .hud { display: flex; align-items: stretch; gap: 10px; margin-bottom: 8px; }
+  .team {
+    flex: 1 1 0; background: linear-gradient(180deg, #18212f, #121926);
+    border-radius: 12px; padding: 8px 12px; box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+    border: 2px solid transparent;
+  }
+  .team.t0.active { border-color: #4fc3f7; box-shadow: 0 0 14px rgba(79,195,247,.25); }
+  .team.t1.active { border-color: #ff8a65; box-shadow: 0 0 14px rgba(255,138,101,.25); }
+  .tname { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+  .team.t0 .tname { color: #4fc3f7; }
+  .team.t1 .tname { color: #ff8a65; }
+  .tname .pct { margin-left: auto; font-size: 15px; color: #fff; }
+  .bar { height: 12px; background: #263041; border-radius: 6px; overflow: hidden; }
+  .fill { height: 100%; width: 100%; border-radius: 6px; transition: width .25s; }
+  .t0 .fill { background: linear-gradient(90deg, #29b6f6, #4fc3f7); }
+  .t1 .fill { background: linear-gradient(90deg, #ff7043, #ff8a65); }
+  .center {
+    flex: 0 0 150px; text-align: center; background: linear-gradient(180deg, #18212f, #121926);
+    border-radius: 12px; padding: 8px; display: flex; flex-direction: column; justify-content: center;
+  }
+  .round { font-size: 12px; color: #9fb0c8; }
+  .turn { font-size: 15px; font-weight: 800; color: #ffd54f; margin-top: 2px; }
+
+  #game-wrap {
+    width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden;
+    box-shadow: 0 10px 34px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .08);
+    background: #0d1420;
+  }
+  #game-wrap canvas { display: block; touch-action: none; cursor: crosshair; }
+
+  .panel {
+    margin-top: 10px; background: linear-gradient(180deg, #18212f, #121926);
+    border-radius: 12px; padding: 12px; box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .palette { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .palette .label { font-size: 12px; color: #8fa1ba; align-self: center; margin-right: 2px; }
+  .chip {
+    background: #1c2636; border: 1px solid #34425a; color: #cbd7e8; border-radius: 19px;
+    padding: 7px 13px; font-size: 13px; font-weight: 600; min-height: 38px; cursor: pointer;
+    transition: background .15s, border-color .15s, box-shadow .15s;
+  }
+  .chip:hover { background: #24324a; border-color: #4d6287; }
+  .chip.active { background: linear-gradient(180deg, #ffc46b, #f57c00); color: #201400; border-color: #ffc46b; box-shadow: 0 0 12px rgba(255, 183, 77, .45); }
+  .chip.placed { border-color: #81c784; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+  button {
+    background: #263041; color: #e8eef7; border: 1px solid #3a475c; border-radius: 10px;
+    padding: 10px 14px; font-size: 14px; font-weight: 700; cursor: pointer; min-height: 42px;
+    transition: filter .15s, transform .1s;
+  }
+  button:not(:disabled):hover { filter: brightness(1.14); }
+  button:not(:disabled):active { transform: translateY(1px); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary {
+    background: linear-gradient(180deg, #ffc46b, #f57c00); color: #201400; border: none;
+    padding: 10px 24px; box-shadow: 0 4px 14px rgba(245, 124, 0, .35);
+  }
+  .spacer { flex: 1 1 auto; }
+
+  .buildHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+  .buildTitle { font-size: 16px; font-weight: 800; color: #ffd54f; }
+  .buildHint { font-size: 12px; color: #8fa1ba; }
+  .hint { font-size: 12px; color: #7f8ea6; margin-top: 8px; text-align: center; line-height: 1.6; }
+
+  .battleHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+  .turnTitle { font-size: 15px; font-weight: 800; color: #ffd54f; }
+  .battleHead .sub { font-size: 12px; color: #8fa1ba; }
+  .cards { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hcard {
+    flex: 1 1 170px; text-align: left; background: #1c2636; border: 2px solid #34425a; border-radius: 12px;
+    padding: 8px 10px; cursor: pointer; min-width: 150px; color: #cbd7e8;
+  }
+  .hcard .hname { font-size: 14px; font-weight: 800; color: #fff; display: flex; justify-content: space-between; }
+  .hcard .hname .ammo { color: #ffd54f; font-size: 13px; }
+  .hcard .hwpn { font-size: 12px; color: #9fb0c8; margin-top: 2px; }
+  .hcard .hdesc { font-size: 11px; color: #7f8ea6; margin-top: 3px; line-height: 1.35; }
+  .hcard.active { border-color: #ffd54f; box-shadow: 0 0 14px rgba(255, 213, 79, .35); background: #223049; }
+  .hcard:disabled { opacity: .4; cursor: not-allowed; }
+  .hcard.dead { opacity: .35; text-decoration: line-through; }
+
+  .overbar {
+    margin-top: 10px; background: linear-gradient(180deg, #1d2838, #121926); border-radius: 12px;
+    padding: 14px; text-align: center; border: 1px solid #2c3b52;
+  }
+  .overText { font-size: 22px; font-weight: 800; color: #ffd54f; margin-bottom: 10px; }
+  .overbar .actions { justify-content: center; margin-top: 0; }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(6, 9, 15, .74);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+  }
+  .modal.show { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 560px; max-height: 92vh; overflow: auto;
+    background: #121a26; border: 1px solid #263449; border-radius: 16px; padding: 20px;
+  }
+  .modal-card h2 { margin: 0 0 4px; font-size: 22px; }
+  .modal-sub { font-size: 12px; color: #8fa1ba; margin-bottom: 14px; }
+  .setup-row { margin-bottom: 14px; }
+  .setup-row > label { display: block; font-size: 13px; color: #b8c6da; margin-bottom: 8px; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .theme-desc { font-size: 12px; color: #8fa1ba; margin-top: 8px; min-height: 16px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 8px; }
+  .modal-actions .primary { flex: 1; }
+  .chip.small { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+
+  @media (max-width: 600px) {
+    .center { flex-basis: 106px; }
+    .hcard { flex-basis: 130px; min-width: 130px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hud" id="battleHud" style="display:none">
+    <div class="team t0" id="team0">
+      <div class="tname"><span id="p1Name">蓝队</span><span class="pct" id="p1Pct">100%</span></div>
+      <div class="bar"><div class="fill" id="p1Bar"></div></div>
+    </div>
+    <div class="center">
+      <div class="round" id="roundInfo">第 1 回合</div>
+      <div class="turn" id="turnInfo">蓝队回合</div>
+    </div>
+    <div class="team t1" id="team1">
+      <div class="tname"><span id="p2Name">红队</span><span class="pct" id="p2Pct">100%</span></div>
+      <div class="bar"><div class="fill" id="p2Bar"></div></div>
+    </div>
+  </div>
+
+  <div id="game-wrap"></div>
+
+  <div class="panel" id="buildPanel" style="display:none">
+    <div class="buildHead">
+      <div class="buildTitle" id="buildTitle">蓝队建造你的城堡</div>
+      <div class="buildHint" id="buildHint">选择下方方块/英雄，点击网格放置；再点已有的方块可覆盖；橡皮擦可删除</div>
+    </div>
+    <div class="palette" id="palette"></div>
+    <div class="palette" id="heroPalette"></div>
+    <div class="actions">
+      <button id="btnAuto">自动布置</button>
+      <button id="btnClear">清空</button>
+      <button id="btnMenu">更换战场 / 模式</button>
+      <button id="btnSound">音效：开</button>
+      <span class="spacer"></span>
+      <button id="btnBuildNext" class="primary">完成建造 →</button>
+    </div>
+  </div>
+
+  <div class="panel" id="battlePanel" style="display:none">
+    <div class="battleHead">
+      <span class="turnTitle" id="turnTitle">蓝队回合</span>
+      <span class="sub">在画面上按住拖拽瞄准：指针方向 = 角度，拖得越远力度越大，松手发射</span>
+    </div>
+    <div class="cards" id="heroCards"></div>
+  </div>
+
+  <div class="overbar" id="overBar" style="display:none">
+    <div class="overText" id="overText"></div>
+    <div class="actions">
+      <button id="btnRematch">用相同城堡再战一局</button>
+      <button id="btnRebuild" class="primary">重新建造</button>
+    </div>
+  </div>
+
+  <div class="hint" id="hint">Phaser 3 + Matter.js 物理引擎 · 真刚体塌方：炸掉支撑，整座塔楼会翻滚坠落、砸碎下方结构</div>
+</div>
+
+<div class="modal show" id="menu">
+  <div class="modal-card">
+    <h2>城堡爆破手</h2>
+    <div class="modal-sub">Castle Busters 风格 · Phaser 3 + Matter 物理 · 回合制 1v1 对战</div>
+    <div class="setup-row">
+      <label>模式</label>
+      <div class="chips" id="modeChips"></div>
+    </div>
+    <div class="setup-row">
+      <label>战场</label>
+      <div class="chips" id="themeChips"></div>
+      <div class="theme-desc" id="themeDesc"></div>
+    </div>
+    <div class="modal-actions">
+      <button id="startBtn" class="primary">开始建造</button>
+    </div>
+  </div>
+</div>
+
+<script src="lib/phaser.min.js"></script>
+<script src="js/sfx.js"></script>
+<script src="js/data.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
