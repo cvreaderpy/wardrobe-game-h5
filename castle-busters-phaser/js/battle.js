@@ -59,7 +59,7 @@ function fireActive() {
     body.side = hero.side;
     const shot = {
       img, body, owner: state.turn, def,
-      pierce: def.pierce || 0, ignored: new Set(), age: 0, trailT: 0, removed: false,
+      pierce: def.pierce || 0, ignored: new Set(), age: 0, trailT: 0, removed: false, escaped: false,
     };
     body.ref = shot;
     M.Body.setVelocity(body, { x: vx, y: vy });
@@ -278,7 +278,7 @@ Object.assign(MainScene.prototype, {
     const shot = shotBody.ref;
     if (!shot || shot.removed) return;
     const p = shotBody.position;
-    if (shot.owner === other.side && shot.age < 0.5) return;
+    if (shot.owner === other.side && !shot.escaped) return;
     // 穿甲弹：击穿 1 个方块后继续飞行
     if (shot.pierce > 0 && other.kind === 'block' && other.ref && other.ref.alive) {
       const b = other.ref;
@@ -300,7 +300,13 @@ Object.assign(MainScene.prototype, {
       }
     }
     this.removeShot(shot);
-    this.explode(p.x, p.y, shot.def);
+    if (other.kind === 'ground') {
+      // 地面碰撞：以真实地形表面为爆心，弹坑深度更准确
+      const gy = terrainAt(p.x);
+      this.explode(p.x, Math.max(gy - 2, Math.min(p.y, gy)), shot.def);
+    } else {
+      this.explode(p.x, p.y, shot.def);
+    }
   },
 
   removeShot(shot) {
@@ -323,23 +329,47 @@ Object.assign(MainScene.prototype, {
     this.pFire.explode(Math.round(10 + R / 6), x, y);
     this.pSpark.explode(Math.round(12 + R / 4), x, y);
     this.pSmoke.explode(Math.round(6 + R / 14), x, y);
-    this.cameras.main.shake(180, Math.min(0.012, 0.004 + R / 14000));
+    this.cameras.main.shake(180, Math.min(0.014, 0.004 + R / 13000));
     sfxBoom(R);
+    // 炸出弹坑（地形可破坏）
+    const digR = def.dig || 0;
+    if (digR > 0) {
+      const oldGround = terrainAt(x);
+      if (carveTerrain(x, y, digR)) {
+        this.onTerrainChanged();
+        const P = BG_PALETTES[state.field.themeId] || BG_PALETTES.jungle;
+        try {
+          this.pDirt.setParticleTint(parseInt(P.soilMid.slice(1), 16));
+          this.pDirt.explode(Math.round(6 + digR / 5), x, Math.min(H - 8, oldGround - 2));
+        } catch (e) {}
+      }
+    }
     for (const c of state.castles) {
       for (const b of c.blocks) {
         if (!b.alive || b.removed) continue;
-        const bp = b.img.body.position;
+        const body = b.img.body;
+        const bp = body.position;
         const d = distToRect(x, y, { x: bp.x - CELL / 2, y: bp.y - CELL / 2, w: CELL, h: CELL });
         if (d < R) {
-          const dmg = Math.round(def.dmg * (1 - 0.65 * (d / R)));
+          const kd = clamp(1 - d / R, 0, 1);
+          const dmg = Math.round(def.dmg * clamp(1.2 - 0.8 * (d / R), 0.35, 1.2));
           if (dmg > 0) this.damageBlock(b, dmg);
+          // 冲击波：把方块向外掀飞，靠近爆炸中心的更容易被炸散
+          const dx = bp.x - x, dy = bp.y - y;
+          const len = Math.hypot(dx, dy) || 1;
+          const power = (def.knock || 5) * kd;
+          if (body.isSleeping) M.Sleeping.set(body, false);
+          M.Body.setVelocity(body, {
+            x: body.velocity.x + (dx / len) * power,
+            y: body.velocity.y + (dy / len) * power - power * 0.35,
+          });
         }
       }
       const ch = c.chassis;
       if (ch && !ch.removed && ch.hp > 0) {
         const d = distToRect(x, y, { x: ch.cx - ch.w / 2, y: ch.cy - ch.h / 2, w: ch.w, h: ch.h });
         if (d < R) {
-          const dmg = Math.round(def.dmg * 0.8 * (1 - 0.65 * (d / R)));
+          const dmg = Math.round(def.dmg * 0.8 * clamp(1.2 - 0.8 * (d / R), 0.35, 1.2));
           if (dmg > 0) {
             ch.hp = Math.max(0, ch.hp - dmg);
             this.floater(ch.cx, ch.cy - 34, `-${dmg}`, '#ffd54f');
@@ -352,7 +382,7 @@ Object.assign(MainScene.prototype, {
         const hp = h.img.body.position;
         const d = Math.hypot(hp.x - x, hp.y - y);
         if (d < R) {
-          const dmg = Math.round(def.dmg * 1.1 * (1 - 0.65 * (d / R)));
+          const dmg = Math.round(def.dmg * 1.1 * clamp(1.2 - 0.8 * (d / R), 0.35, 1.2));
           if (dmg > 0) {
             h.hp = Math.max(0, h.hp - dmg);
             this.floater(hp.x, hp.y - 30, `-${dmg}`, '#ff8a65');
@@ -519,7 +549,7 @@ Object.assign(MainScene.prototype, {
     for (const c of state.castles) {
       for (const b of c.blocks) {
         if (!b.alive || b.removed) continue;
-        if (b.side === owner && age < 0.5) continue;
+        if (b.side === owner && inOwnCastleZone(owner, x, y)) continue;
         if (ignore && ignore.has(b)) continue;
         const bp = b.img.body.position;
         if (Math.abs(x - bp.x) <= CELL / 2 && Math.abs(y - bp.y) <= CELL / 2) {
@@ -528,7 +558,7 @@ Object.assign(MainScene.prototype, {
       }
       const ch = c.chassis;
       if (ch && !ch.removed && ch.hp > 0) {
-        if (!(ch.side === owner && age < 0.5)) {
+        if (!(ch.side === owner && inOwnCastleZone(owner, x, y))) {
           if (x >= ch.cx - ch.w / 2 && x <= ch.cx + ch.w / 2 && y >= ch.cy - ch.h / 2 && y <= ch.cy + ch.h / 2) {
             return { kind: 'chassis', ref: ch };
           }
@@ -536,7 +566,7 @@ Object.assign(MainScene.prototype, {
       }
       for (const h of c.heroes) {
         if (!h.alive || h.removed) continue;
-        if (h.side === owner && age < 0.5) continue;
+        if (h.side === owner && inOwnCastleZone(owner, x, y)) continue;
         const hp = h.img.body.position;
         if (Math.abs(x - hp.x) <= 11 && Math.abs(y - hp.y) <= 16) return { kind: 'hero', ref: h };
       }
@@ -709,6 +739,10 @@ Object.assign(MainScene.prototype, {
     if (state.screen !== 'battle') return;
     const dt = Math.min(0.05, delta / 1000);
 
+    if (this.groundDirty) {
+      this.groundDirty = false;
+      this.buildGroundBodies(state.field);
+    }
     this.processDestroyQueue();
 
     // 炮弹：尾迹与出界清理
@@ -716,6 +750,7 @@ Object.assign(MainScene.prototype, {
       const s = state.shots[i];
       if (s.removed) { state.shots.splice(i, 1); continue; }
       s.age += dt;
+      if (!s.escaped && !inOwnCastleZone(s.owner, s.body.position.x, s.body.position.y)) s.escaped = true;
       s.trailT = (s.trailT || 0) + dt;
       if (s.trailT > 0.03) {
         s.trailT = 0;

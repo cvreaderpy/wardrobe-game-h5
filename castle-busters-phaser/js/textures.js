@@ -1359,6 +1359,20 @@ function createTerrainTex(scene, key, field, themeId) {
   return key;
 }
 
+// 地形被炸出弹坑后就地重绘前景层
+function redrawTerrainTex(scene, key, field, themeId) {
+  const tex = scene.textures.get(key);
+  if (!tex || !tex.getSourceImage) return;
+  const src = tex.getSourceImage();
+  if (!src || !src.getContext) return;
+  const ctx = src.getContext('2d');
+  ctx.save();
+  ctx.clearRect(0, 0, src.width, src.height);
+  drawTerrainLayer(ctx, field, themeId);
+  ctx.restore();
+  tex.refresh();
+}
+
 const BG_PALETTES = {
   volcano: {
     sky: ['#160d1e', '#4a1a1c', '#a8432a'],

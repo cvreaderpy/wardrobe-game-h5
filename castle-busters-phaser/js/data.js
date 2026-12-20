@@ -15,7 +15,7 @@ const CFG = {
   chassisOverhang: 14,
   groundY: 472,
   heroHp: 62,
-  chassisHp: 320,
+  chassisHp: 280,
   settleTime: 0.95,     // 弹道结束后切回合的等待秒数
   impactThreshold: 4.2, // 碰撞速度超过该值开始造成坠落/砸伤
   impactDmg: 7.5,
@@ -30,35 +30,35 @@ const TEAMS = [
 ];
 
 const BLOCK_TYPES = {
-  stone: { id: 'stone', name: '石墙', hp: 100, desc: '坚固墙体 · 血量 100' },
-  wood: { id: 'wood', name: '木梁', hp: 55, desc: '轻便木梁 · 血量 55' },
-  roof: { id: 'roof', name: '屋顶', hp: 70, desc: '彩色塔顶 · 血量 70' },
+  stone: { id: 'stone', name: '石墙', hp: 75, desc: '坚固墙体 · 血量 75' },
+  wood: { id: 'wood', name: '木梁', hp: 45, desc: '轻便木梁 · 血量 45' },
+  roof: { id: 'roof', name: '屋顶', hp: 55, desc: '彩色塔顶 · 血量 55' },
 };
 const BLOCK_ORDER = ['stone', 'wood', 'roof'];
 
 const HEROES = [
   {
     id: 'knight', name: '骑士', weapon: '加农炮',
-    desc: '标准炮弹：伤害 34，爆炸范围 58',
-    dmg: 34, radius: 58, ammoMax: 4, startAmmo: 4,
+    desc: '标准炮弹：伤害 40，爆炸范围 62，弹坑 40（贴脸命中可拆木梁/屋顶）',
+    dmg: 40, radius: 62, dig: 40, knock: 5.5, ammoMax: 4, startAmmo: 4,
     shots: 1, spread: 0, pierce: 0, shotTex: 'shot_ball', shotScale: 0.85, shotRadius: 9,
   },
   {
     id: 'bomber', name: '爆破手', weapon: '大炸弹',
-    desc: '大范围爆破：伤害 52，爆炸范围 82',
-    dmg: 52, radius: 82, ammoMax: 2, startAmmo: 2,
+    desc: '大范围爆破：伤害 66，爆炸范围 88，弹坑 60（中心可直接炸碎石墙并掀飞周围方块）',
+    dmg: 66, radius: 88, dig: 60, knock: 8, ammoMax: 2, startAmmo: 2,
     shots: 1, spread: 0, pierce: 0, shotTex: 'shot_bomb', shotScale: 0.8, shotRadius: 11,
   },
   {
     id: 'gunner', name: '散弹手', weapon: '三连散弹',
-    desc: '一次三发扇形：单发伤害 16，爆炸范围 40',
-    dmg: 16, radius: 40, ammoMax: 2, startAmmo: 2,
+    desc: '一次三发扇形：单发伤害 18，爆炸范围 44，弹坑 26',
+    dmg: 18, radius: 44, dig: 26, knock: 3.8, ammoMax: 2, startAmmo: 2,
     shots: 3, spread: 7, pierce: 0, shotTex: 'shot_pellet', shotScale: 0.8, shotRadius: 8,
   },
   {
     id: 'lancer', name: '钻地手', weapon: '穿甲弹',
-    desc: '穿透 1 个方块后爆炸：伤害 44，爆炸范围 46',
-    dmg: 44, radius: 46, ammoMax: 1, startAmmo: 1,
+    desc: '穿透 1 个方块后爆炸：伤害 50，爆炸范围 50，弹坑 42',
+    dmg: 50, radius: 50, dig: 42, knock: 5.5, ammoMax: 1, startAmmo: 1,
     shots: 1, spread: 0, pierce: 1, shotTex: 'shot_drill', shotScale: 0.8, shotRadius: 10,
   },
 ];

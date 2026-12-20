@@ -24,6 +24,7 @@ class MainScene extends Phaser.Scene {
     this.terrainTexKey = null;
     this.fieldSeq = 0;
     this.groundBodies = [];
+    this.groundDirty = false;
     this.cloudImgs = [];
     this.weather = null;
     this.buildSprites = [];
@@ -72,6 +73,18 @@ class MainScene extends Phaser.Scene {
       scale: { start: 0.34, end: 0.04 }, alpha: { start: 0.95, end: 0 },
       tint: [0xfff3c4, 0xffd06b, 0xff9a3c], blendMode: 'ADD',
     }).setDepth(15);
+    this.pDirt = this.add.particles(0, 0, 'debris_stone', {
+      emitting: false, lifespan: { min: 420, max: 820 }, speed: { min: 70, max: 260 },
+      angle: { min: 200, max: 340 }, gravityY: 660, rotate: { min: 0, max: 360 },
+      scale: { min: 0.28, max: 0.62 }, alpha: { start: 1, end: 0.15 },
+    }).setDepth(13);
+  }
+
+  // 爆炸改变地形后：重绘前景层，并在下一帧重建地面刚体
+  onTerrainChanged() {
+    if (!state || !state.field || !this.terrainTexKey) return;
+    redrawTerrainTex(this, this.terrainTexKey, state.field, state.field.themeId);
+    this.groundDirty = true;
   }
 
   debrisEmitter(tex) {
@@ -95,7 +108,7 @@ class MainScene extends Phaser.Scene {
       try { this.matter.world.remove(g); } catch (e) {}
     }
     this.groundBodies = [];
-    const CW = 10;
+    const CW = 8;
     const bottom = H + 140;
     for (let x = 0; x < W; x += CW) {
       let top = 0;
@@ -125,6 +138,7 @@ class MainScene extends Phaser.Scene {
     this.terrainImg = this.add.image(W / 2, H / 2, this.terrainTexKey).setDepth(2);
 
     this.buildGroundBodies(field);
+    this.groundDirty = false;
 
     for (const c of this.cloudImgs) c.destroy();
     this.cloudImgs = [];

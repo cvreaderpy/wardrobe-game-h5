@@ -15,11 +15,11 @@ function generateField(themeId) {
   const rnd = Math.random;
   const tmpl = FIELD_TEMPLATE_IDS[Math.floor(rnd() * FIELD_TEMPLATE_IDS.length)];
   let baseL, baseR, dip;
-  if (tmpl === 'twin') { baseL = 444 + rnd() * 18; baseR = 444 + rnd() * 18; dip = 26 + rnd() * 24; }
+  if (tmpl === 'twin') { baseL = 440 + rnd() * 18; baseR = 440 + rnd() * 18; dip = 22 + rnd() * 20; }
   else if (tmpl === 'left_high') { baseL = 414 + rnd() * 16; baseR = 462 + rnd() * 10; dip = 6 + rnd() * 16; }
   else if (tmpl === 'right_high') { baseL = 462 + rnd() * 10; baseR = 414 + rnd() * 16; dip = 6 + rnd() * 16; }
   else if (tmpl === 'mid_peak') { baseL = 456 + rnd() * 12; baseR = 456 + rnd() * 12; dip = -(48 + rnd() * 38); }
-  else if (tmpl === 'valley') { baseL = 436 + rnd() * 16; baseR = 436 + rnd() * 16; dip = 34 + rnd() * 26; }
+  else if (tmpl === 'valley') { baseL = 430 + rnd() * 16; baseR = 430 + rnd() * 16; dip = 28 + rnd() * 22; }
   else { baseL = 428 + rnd() * 30; baseR = 428 + rnd() * 30; dip = -16 + rnd() * 30; }
   baseL = Math.round(baseL);
   baseR = Math.round(baseR);
@@ -49,7 +49,7 @@ function generateField(themeId) {
     else if (x <= R1) y = baseR;
     else if (x <= R1 + S) { const t = smooth((x - R1) / S); y = baseR + (edgeR - baseR) * t; }
     else y = edgeR;
-    ys[x] = Math.round(clamp(y, 370, 522));
+    ys[x] = Math.round(clamp(y, 370, 508));
   }
 
   const originY = [
@@ -66,6 +66,57 @@ function generateField(themeId) {
     ys,
     variant: Math.floor(rnd() * 3),
   };
+}
+
+// 爆炸挖出弹坑：修改地形剖面（调用方负责重绘前景并重建地面刚体）
+function carveTerrain(cx, cy, R) {
+  const f = state && state.field;
+  if (!f || R <= 0) return false;
+  let changed = false;
+  const x0 = Math.max(0, Math.floor(cx - R));
+  const x1 = Math.min(W, Math.ceil(cx + R));
+  const guard = [];
+  for (let s = 0; s < 2; s++) {
+    guard.push({ x0: f.castleX[s] - 18, x1: f.castleX[s] + CASTLE_W + 18, baseY: f.baseY[s] });
+  }
+  for (let x = x0; x <= x1; x++) {
+    const dx = x - cx;
+    const inside = R * R - dx * dx;
+    if (inside <= 0) continue;
+    const ny = Math.min(508, Math.round(cy + Math.sqrt(inside)));
+    if (ny <= f.ys[x] + 1) continue;
+    let blocked = false;
+    for (const g of guard) {
+      if (x >= g.x0 && x <= g.x1 && ny > g.baseY) { blocked = true; break; }
+    }
+    if (blocked) continue;
+    f.ys[x] = ny;
+    changed = true;
+  }
+  if (changed) {
+    // 轻度平滑坑缘，避免锯齿（不破坏城堡平台保护带）
+    const copy = f.ys.slice();
+    for (let x = 1; x < W; x++) {
+      const avg = (copy[x - 1] + copy[x] + copy[x + 1]) / 3;
+      if (avg > f.ys[x]) {
+        let blocked = false;
+        for (const g of guard) {
+          if (x >= g.x0 - 6 && x <= g.x1 + 6 && avg > g.baseY) { blocked = true; break; }
+        }
+        if (!blocked) f.ys[x] = Math.round(avg);
+      }
+    }
+  }
+  return changed;
+}
+
+// 炮弹刚出膛时位于己方城堡范围内：离开该范围前不伤害自家城堡
+function inOwnCastleZone(side, x, y) {
+  const f = state && state.field;
+  if (!f) return false;
+  const x0 = f.castleX[side] - 16, x1 = f.castleX[side] + CASTLE_W + 16;
+  const y0 = f.originY[side] - 16, y1 = f.baseY[side] + 22;
+  return x >= x0 && x <= x1 && y >= y0 && y <= y1;
 }
 
 // 当前场景的地形/站位查询
