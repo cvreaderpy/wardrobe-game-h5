@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>炮火城堡 · 双人/多人对战（M2）</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: #0b0f16; color: #e8eef7;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 12px; }
+  .hud { display: flex; align-items: stretch; gap: 10px; margin-bottom: 8px; }
+  .players {
+    flex: 1 1 auto; display: grid; gap: 8px; min-width: 0;
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  }
+  .player {
+    background: #141b26; border: 2px solid transparent; border-radius: 12px;
+    padding: 8px 10px; transition: border-color .2s, box-shadow .2s; min-width: 0;
+  }
+  .player.active { border-color: #ffd54f; box-shadow: 0 0 14px rgba(255, 213, 79, .25); }
+  .player.dead { opacity: .45; }
+  .player .name {
+    font-size: 13px; font-weight: 700; margin-bottom: 6px; color: var(--c);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .player .aiTag { font-size: 10px; background: #3a475c; color: #fff; padding: 1px 5px; border-radius: 4px; vertical-align: middle; }
+  .hpbar { height: 12px; background: #263041; border-radius: 6px; overflow: hidden; }
+  .hpfill { height: 100%; width: 100%; border-radius: 6px; background: var(--c); transition: width .25s; }
+  .hpnum { font-size: 12px; color: #9fb0c8; margin-top: 4px; }
+  .center {
+    flex: 0 0 132px; text-align: center; background: #141b26; border-radius: 12px;
+    padding: 8px; display: flex; flex-direction: column; justify-content: center;
+  }
+  .wind { font-size: 15px; font-weight: 700; color: #b3e5fc; }
+  .round { font-size: 12px; color: #9fb0c8; margin-top: 2px; }
+  .timer { font-size: 20px; font-weight: 800; color: #ffd54f; margin-top: 2px; }
+  canvas {
+    display: block; width: 100%; height: auto; border-radius: 12px; background: #8ec9f0;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .4); touch-action: manipulation;
+  }
+  .itembar {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    margin-top: 10px; background: #141b26; border-radius: 12px; padding: 10px;
+  }
+  .itembar .label { font-size: 12px; color: #8fa1ba; margin-right: 4px; }
+  .item {
+    padding: 6px 10px; font-size: 13px; min-height: 38px; border-radius: 8px;
+    background: #1c2636; border: 1px solid #34425a; color: #cbd7e8;
+  }
+  .item.support { border-color: #4a6fa5; background: #182638; }
+  .item.active { background: #b71c1c; border-color: #ff5252; color: #fff; }
+  .itemdesc { font-size: 12px; color: #8fa1ba; margin: 6px 4px 0; min-height: 16px; }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+    margin-top: 10px; background: #141b26; border-radius: 12px; padding: 12px;
+  }
+  .ctrl { flex: 1 1 200px; min-width: 150px; }
+  .ctrl label { display: flex; justify-content: space-between; font-size: 13px; color: #b8c6da; margin-bottom: 6px; }
+  .ctrl label span { color: #ffd54f; font-weight: 700; }
+  input[type=range] { width: 100%; accent-color: #ffd54f; height: 28px; }
+  .btns { display: flex; gap: 8px; flex: 0 0 auto; }
+  button {
+    background: #263041; color: #e8eef7; border: 1px solid #3a475c; border-radius: 10px;
+    padding: 10px 14px; font-size: 15px; font-weight: 700; cursor: pointer; min-height: 44px;
+  }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: linear-gradient(180deg, #ffb74d, #f57c00); color: #201400; border: none; padding: 10px 24px; }
+  .hint { font-size: 12px; color: #7f8ea6; margin-top: 8px; text-align: center; line-height: 1.6; }
+  .modal {
+    position: fixed; inset: 0; background: rgba(6, 9, 15, .74);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+  }
+  .modal.show { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 580px; max-height: 92vh; overflow: auto;
+    background: #121a26; border: 1px solid #263449; border-radius: 16px; padding: 20px;
+  }
+  .modal-card h2 { margin: 0 0 4px; font-size: 22px; }
+  .modal-sub { font-size: 12px; color: #8fa1ba; margin-bottom: 14px; }
+  .setup-row { margin-bottom: 14px; }
+  .setup-row > label { display: block; font-size: 13px; color: #b8c6da; margin-bottom: 8px; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    background: #1c2636; border: 1px solid #34425a; color: #cbd7e8; border-radius: 10px;
+    padding: 8px 12px; font-size: 13px; font-weight: 600; min-height: 38px;
+  }
+  .chip.active { background: #ffd54f; color: #201400; border-color: #ffd54f; }
+  .theme-desc { font-size: 12px; color: #8fa1ba; margin-top: 8px; min-height: 16px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 8px; }
+  .modal-actions .primary { flex: 1; }
+  @media (max-width: 600px) {
+    .center { flex-basis: 104px; }
+    .btns { width: 100%; }
+    .btns button { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hud">
+    <div class="players" id="players"></div>
+    <div class="center">
+      <div class="wind" id="wind">风力 → 0</div>
+      <div class="round" id="round">第 1 回合</div>
+      <div class="timer" id="timer">30s</div>
+    </div>
+  </div>
+
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <div class="itembar" id="itembar"></div>
+  <div class="itemdesc" id="itemDesc">攻击类道具在发射前选用（每发只能选一个）；功能类道具点击立即生效。</div>
+
+  <div class="controls">
+    <div class="ctrl">
+      <label>角度 <span id="angleVal">45°</span></label>
+      <input id="angle" type="range" min="0" max="90" step="1" value="45">
+    </div>
+    <div class="ctrl">
+      <label>力度 <span id="powerVal">65</span></label>
+      <input id="power" type="range" min="10" max="100" step="1" value="65">
+    </div>
+    <div class="btns">
+      <button id="flipBtn">朝向 →</button>
+      <button id="fireBtn" class="primary">发射</button>
+      <button id="restartBtn">重开</button>
+      <button id="setupBtn">设置</button>
+    </div>
+  </div>
+
+  <div class="hint">
+    本地同屏 / 人机对战 · 拖动滑条设置角度与力度后点「发射」<br>
+    键盘：↑↓ 角度 · ←→ 力度 · Q 反向 · 空格 发射 · R 重开
+  </div>
+</div>
+
+<div class="modal" id="setup">
+  <div class="modal-card">
+    <h2>炮火城堡</h2>
+    <div class="modal-sub">选择场景与模式，开始一局对战</div>
+    <div class="setup-row">
+      <label>场景</label>
+      <div class="chips" id="sceneChips"></div>
+      <div class="theme-desc" id="themeDesc"></div>
+    </div>
+    <div class="setup-row">
+      <label>模式</label>
+      <div class="chips" id="modeChips"></div>
+    </div>
+    <div class="setup-row" id="aiRow">
+      <label>AI 难度</label>
+      <div class="chips" id="aiChips"></div>
+    </div>
+    <div class="modal-actions">
+      <button id="startBtn" class="primary">开始游戏</button>
+      <button id="backBtn">返回对局</button>
+    </div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="render.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
