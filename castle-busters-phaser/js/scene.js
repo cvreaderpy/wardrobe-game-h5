@@ -27,9 +27,6 @@ class MainScene extends Phaser.Scene {
     this.groundDirty = false;
     this.cloudImgs = [];
     this.weather = null;
-    this.buildSprites = [];
-    this.buildGfx = null;
-    this.buildGhost = null;
     this.previewGfx = this.add.graphics().setDepth(12);
     this.aimLabel = this.add.text(0, 0, '', {
       fontFamily: '"PingFang SC","Microsoft YaHei",sans-serif',
@@ -289,13 +286,6 @@ class MainScene extends Phaser.Scene {
   }
 
   // ---------- 清理 ----------
-  clearBuildSprites() {
-    for (const s of this.buildSprites) s.destroy();
-    this.buildSprites = [];
-    if (this.buildGhost) { this.buildGhost.destroy(); this.buildGhost = null; }
-    if (this.buildGfx) { this.buildGfx.destroy(); this.buildGfx = null; }
-  }
-
   clearBattleObjects() {
     if (state) {
       this.clearPickups();
@@ -335,15 +325,14 @@ class MainScene extends Phaser.Scene {
       ? THEME_IDS[Math.floor(Math.random() * THEME_IDS.length)]
       : (THEMES[config.themeId] ? config.themeId : 'volcano');
     this.clearBattleObjects();
-    this.clearBuildSprites();
     const field = generateField(themeId);
     state = {
-      screen: 'build',
-      phase: 'build',
+      screen: 'battle',
+      phase: 'aim',
       config: { mode: config.mode, themeId: config.themeId },
       theme: THEMES[themeId],
       field,
-      build: null,
+      presetNames: ['', ''],
       castles: [],
       p1Data: null,
       p2Data: null,
@@ -371,48 +360,16 @@ class MainScene extends Phaser.Scene {
       uiDirty: false,
     };
     this.applyField(field);
-    this.startBuild(0, null);
-  }
-
-  // ---------- 建造模式 ----------
-  startBuild(side, opts) {
-    this.clearBattleObjects();
-    this.clearBuildSprites();
-    const data = defaultBuildData();
-    state.screen = 'build';
-    state.phase = 'build';
-    state.drag = null;
-    state.previewPts = null;
-    state.build = {
-      side,
-      layout: data.layout,
-      heroes: data.heroes,
-      selected: { kind: 'block', id: 'stone' },
-      hover: null,
-      hoverValid: false,
-      p1Data: opts && opts.p1Data ? opts.p1Data : null,
-    };
-    UI.buildPanel.style.display = '';
-    UI.battlePanel.style.display = 'none';
-    UI.battleHud.style.display = 'none';
-    UI.overBar.style.display = 'none';
-    setBuildHint(`地形：${state.field.name} · 选择下方方块/英雄，点击网格放置；再点已有的方块可覆盖；橡皮擦可删除`);
-    this.renderBuildPreview();
-    updateBuildUI();
-    this.frameBuildCamera(side);
-    this.showBanner(`${TEAMS[side].name} · 建造城堡`);
-  }
-
-  // 建造模式：镜头拉近到己方城堡，格子更大更好点
-  frameBuildCamera(side) {
-    const cam = this.cameras.main;
-    const zoom = 1.8;
-    this.tweens.killTweensOf(cam);
-    cam.setZoom(zoom);
-    const cx = castleX(side) + CASTLE_W / 2;
-    const cy = originYOf(side) + CFG.rows * CELL / 2;
-    const halfW = W / (2 * zoom), halfH = H / (2 * zoom);
-    cam.centerOn(clamp(cx, halfW, W - halfW), clamp(cy, halfH, H - halfH));
+    // 双方随机分配预设小城堡（尽量不同款），直接开战
+    const n = CASTLE_PRESETS.length;
+    const i1 = Math.floor(Math.random() * n);
+    let i2 = Math.floor(Math.random() * (n - 1));
+    if (i2 >= i1) i2++;
+    const p1 = presetSnapshot(CASTLE_PRESETS[i1]);
+    const p2 = presetSnapshot(CASTLE_PRESETS[i2]);
+    state.presetNames = [p1.name, p2.name];
+    this.startBattle(p1, p2);
+    this.showBanner(`地形：${field.name}`);
   }
 
   resetBattleCamera() {
@@ -420,131 +377,6 @@ class MainScene extends Phaser.Scene {
     this.tweens.killTweensOf(cam);
     cam.setZoom(1);
     cam.centerOn(W / 2, H / 2);
-  }
-
-  addStaticCastleImages(side, data, arr) {
-    const originX = castleX(side), oy = originYOf(side);
-    const chImg = this.add.image(originX + CASTLE_W / 2, oy + CFG.rows * CELL - 3,
-      side === 0 ? 'chassis_blue' : 'chassis_red').setOrigin(0.5, 0).setDepth(4).setAlpha(0.92);
-    arr.push(chImg);
-    for (const [key, type] of data.layout) {
-      const parts = key.split(',');
-      const c = +parts[0], r = +parts[1];
-      const img = this.add.image(originX + c * CELL + CELL / 2, oy + r * CELL + CELL / 2,
-        this.blockTexture(type, side)).setDepth(5);
-      arr.push(img);
-    }
-    for (const hp of data.heroes) {
-      const img = this.add.image(originX + hp.c * CELL + CELL / 2, oy + (hp.r + 1) * CELL - 1,
-        `hero_${side}_${hp.id}`).setOrigin(0.5, 1).setDepth(7);
-      arr.push(img);
-    }
-  }
-
-  renderBuildPreview() {
-    this.clearBuildSprites();
-    if (!state.build) return;
-    const B = state.build;
-    if (B.side === 1 && B.p1Data) {
-      this.addStaticCastleImages(0, B.p1Data, this.buildSprites);
-    }
-    const originX = castleX(B.side), oy = originYOf(B.side);
-    const chImg = this.add.image(originX + CASTLE_W / 2, oy + CFG.rows * CELL - 3,
-      B.side === 0 ? 'chassis_blue' : 'chassis_red').setOrigin(0.5, 0).setDepth(4);
-    this.buildSprites.push(chImg);
-    for (const [key, type] of B.layout) {
-      const parts = key.split(',');
-      const c = +parts[0], r = +parts[1];
-      const img = this.add.image(originX + c * CELL + CELL / 2, oy + r * CELL + CELL / 2,
-        this.blockTexture(type, B.side)).setDepth(5);
-      this.buildSprites.push(img);
-    }
-    for (const h of B.heroes) {
-      const img = this.add.image(originX + h.c * CELL + CELL / 2, oy + (h.r + 1) * CELL - 1,
-        `hero_${B.side}_${h.id}`).setOrigin(0.5, 1).setDepth(7);
-      this.buildSprites.push(img);
-    }
-    this.buildGfx = this.add.graphics().setDepth(8);
-    this.drawBuildGrid();
-    this.updateBuildGhost();
-  }
-
-  drawBuildGrid() {
-    if (!this.buildGfx || !state.build) return;
-    const B = state.build;
-    const g = this.buildGfx;
-    g.clear();
-    const ox = castleX(B.side), oy = originYOf(B.side);
-    g.fillStyle(0x0a101c, 0.22);
-    g.fillRect(ox, oy, CFG.cols * CELL, CFG.rows * CELL);
-    g.lineStyle(1, 0xffffff, 0.32);
-    for (let c = 0; c <= CFG.cols; c++) {
-      const x = ox + c * CELL;
-      for (let y = 0; y < CFG.rows * CELL; y += 10) {
-        g.lineBetween(x, oy + y, x, oy + Math.min(y + 5, CFG.rows * CELL));
-      }
-    }
-    for (let r = 0; r <= CFG.rows; r++) {
-      const y = oy + r * CELL;
-      for (let x = 0; x < CFG.cols * CELL; x += 10) {
-        g.lineBetween(ox + x, y, ox + Math.min(x + 5, CFG.cols * CELL), y);
-      }
-    }
-    if (B.hover) {
-      const hx = ox + B.hover.c * CELL, hy = oy + B.hover.r * CELL;
-      g.fillStyle(B.hoverValid ? 0x81c784 : 0xe57373, 0.35);
-      g.fillRect(hx, hy, CELL, CELL);
-      g.lineStyle(2.5, B.hoverValid ? 0x81c784 : 0xe57373, 1);
-      g.strokeRect(hx + 1, hy + 1, CELL - 2, CELL - 2);
-    }
-  }
-
-  updateBuildGhost() {
-    if (this.buildGhost) { this.buildGhost.destroy(); this.buildGhost = null; }
-    const B = state.build;
-    if (!B || !B.hover || !B.hoverValid || !B.selected) return;
-    const sel = B.selected;
-    const ox = castleX(B.side), oy = originYOf(B.side);
-    let img = null;
-    if (sel.kind === 'block') {
-      img = this.add.image(ox + B.hover.c * CELL + CELL / 2, oy + B.hover.r * CELL + CELL / 2,
-        this.blockTexture(sel.id, B.side)).setDepth(9).setAlpha(0.6);
-    } else if (sel.kind === 'hero') {
-      img = this.add.image(ox + B.hover.c * CELL + CELL / 2, oy + (B.hover.r + 1) * CELL - 1,
-        `hero_${B.side}_${sel.id}`).setOrigin(0.5, 1).setDepth(9).setAlpha(0.6);
-    }
-    this.buildGhost = img;
-  }
-
-  refreshBuildGhost() {
-    if (state && state.screen === 'build') {
-      this.drawBuildGrid();
-      this.updateBuildGhost();
-    }
-  }
-
-  buildCellAt(x, y) {
-    const B = state.build;
-    if (!B) return null;
-    const ox = castleX(B.side), oy = originYOf(B.side);
-    const c = Math.floor((x - ox) / CELL);
-    const r = Math.floor((y - oy) / CELL);
-    if (c < 0 || c >= CFG.cols || r < 0 || r >= CFG.rows) return null;
-    return { c, r };
-  }
-
-  updateBuildHoverAt(x, y) {
-    const B = state.build;
-    if (!B) return;
-    const cell = this.buildCellAt(x, y);
-    if (!cell) {
-      B.hover = null;
-      B.hoverValid = false;
-    } else {
-      B.hover = cell;
-      B.hoverValid = validateBuildCell(cell.c, cell.r);
-    }
-    this.refreshBuildGhost();
   }
 
   showBanner(text) {
@@ -565,24 +397,14 @@ class MainScene extends Phaser.Scene {
   bindInput() {
     this.input.on('pointerdown', (p) => {
       if (UI.menu.classList.contains('show')) return;
-      if (state.screen === 'build') {
-        const wp = this.cameras.main.getWorldPoint(p.x, p.y);
-        this.updateBuildHoverAt(wp.x, wp.y);
-        const cell = this.buildCellAt(wp.x, wp.y);
-        if (cell) clickBuildCell(cell.c, cell.r);
-        return;
-      }
+      if (!state || state.screen !== 'battle') return;
       if (!canHumanAct()) return;
       if (state.drag && state.drag.active) return;
       state.drag = { active: true, moved: false, startX: p.x, startY: p.y, x: p.x, y: p.y };
     });
     this.input.on('pointermove', (p) => {
       if (UI.menu.classList.contains('show')) return;
-      if (state.screen === 'build') {
-        const wp = this.cameras.main.getWorldPoint(p.x, p.y);
-        this.updateBuildHoverAt(wp.x, wp.y);
-        return;
-      }
+      if (!state || state.screen !== 'battle') return;
       if (!state.drag || !state.drag.active) return;
       state.drag.x = p.x;
       state.drag.y = p.y;

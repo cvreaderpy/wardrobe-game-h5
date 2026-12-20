@@ -22,7 +22,7 @@ function updateAimFromHero() {
   state.aimFacing = dir;
   state.aimAngle = 45;
   state.aimPower = 65;
-  state.aimMuzzle = { x: hero.img.x + dir * 8, y: hero.img.y - 10 };
+  state.aimMuzzle = { x: hero.img.x + dir * 6, y: hero.img.y - 8 };
 }
 
 function canHumanAct() {
@@ -97,17 +97,19 @@ Object.assign(MainScene.prototype, {
   },
 
   startBattle(p1Data, p2Data) {
-    this.clearBuildSprites();
     this.clearBattleObjects();
     this.resetBattleCamera();
     state.p1Data = {
+      name: p1Data.name || '',
       layout: new Map(p1Data.layout),
       heroes: p1Data.heroes.map(h => ({ id: h.id, c: h.c, r: h.r })),
     };
     state.p2Data = {
+      name: p2Data.name || '',
       layout: new Map(p2Data.layout),
       heroes: p2Data.heroes.map(h => ({ id: h.id, c: h.c, r: h.r })),
     };
+    state.presetNames = [state.p1Data.name, state.p2Data.name];
     state.theme = null;
     state.castles = [this.createCastle(0, state.p1Data), this.createCastle(1, state.p2Data)];
     state.screen = 'battle';
@@ -129,7 +131,6 @@ Object.assign(MainScene.prototype, {
     state.previewPts = null;
     state.drag = null;
     state.uiDirty = false;
-    UI.buildPanel.style.display = 'none';
     UI.battlePanel.style.display = '';
     UI.battleHud.style.display = '';
     UI.overBar.style.display = 'none';
@@ -173,7 +174,7 @@ Object.assign(MainScene.prototype, {
     const chBody = this.matter.add.rectangle(chCx, chCy, chW, chH, {
       isStatic: true, friction: 1, label: 'chassis',
     });
-    const chImg = this.add.image(chCx, originY + CFG.rows * CELL - 3,
+    const chImg = this.add.image(chCx, originY + CFG.rows * CELL - 2,
       side === 0 ? 'chassis_blue' : 'chassis_red').setOrigin(0.5, 0).setDepth(4);
     const chassis = {
       side, hp: CFG.chassisHp, maxHp: CFG.chassisHp,
@@ -189,9 +190,9 @@ Object.assign(MainScene.prototype, {
       const def = HERO_MAP[hp.id];
       if (!def) continue;
       const x = originX + hp.c * CELL + CELL / 2;
-      const y = originY + hp.r * CELL + CELL - 10;
+      const y = originY + hp.r * CELL + CELL - 7;
       const img = this.matter.add.image(x, y, `hero_${side}_${hp.id}`, null, {
-        shape: { type: 'rectangle', width: 14, height: 20 },
+        shape: { type: 'rectangle', width: 10, height: 15 },
         friction: 0.9, frictionStatic: 1, restitution: 0.05, density: 0.75, frictionAir: 0.01,
         label: 'hero',
       });
@@ -308,7 +309,7 @@ Object.assign(MainScene.prototype, {
       const h = body.ref;
       if (!h.alive) return;
       h.hp = Math.max(0, h.hp - Math.round(dmg));
-      this.floater(body.position.x, body.position.y - 28, `-${Math.round(dmg)}`, '#ff8a65');
+      this.floater(body.position.x, body.position.y - 18, `-${Math.round(dmg)}`, '#ff8a65');
       if (h.hp <= 0) this.killHero(h);
       state.uiDirty = true;
     } else if (body.kind === 'chassis') {
@@ -435,7 +436,7 @@ Object.assign(MainScene.prototype, {
             if (dmg > 0) {
               ch.hp = Math.max(0, ch.hp - dmg);
               if (enemySide) dealt += dmg;
-              this.floater(ch.cx, ch.cy - 34, `-${dmg}`, '#ffd54f');
+              this.floater(ch.cx, ch.cy - 20, `-${dmg}`, '#ffd54f');
               if (ch.hp <= 0) this.toDestroy.push({ kind: 'chassis', ref: ch });
             }
           }
@@ -449,14 +450,14 @@ Object.assign(MainScene.prototype, {
             if (dmg > 0) {
               h.hp = Math.max(0, h.hp - dmg);
               if (enemySide) dealt += dmg;
-              this.floater(hp.x, hp.y - 30, `-${dmg}`, '#ff8a65');
+              this.floater(hp.x, hp.y - 18, `-${dmg}`, '#ff8a65');
               const kd = Math.max(0.25, 1 - d / R);
               const dir = hp.x >= x ? 1 : -1;
               const body = h.img.body;
               if (body.isSleeping) M.Sleeping.set(body, false);
               M.Body.setVelocity(body, {
-                x: body.velocity.x + dir * 8 * kd,
-                y: body.velocity.y - 6 * kd,
+                x: body.velocity.x + dir * 6 * kd,
+                y: body.velocity.y - 4.5 * kd,
               });
               if (h.hp <= 0) this.killHero(h);
             }
@@ -473,7 +474,7 @@ Object.assign(MainScene.prototype, {
             if (Math.hypot(hp.x - x, hp.y - y) < R && h.hp < h.maxHp) {
               const amt = Math.min(def.heal, h.maxHp - h.hp);
               h.hp += amt;
-              this.floater(hp.x, hp.y - 30, `+${amt}`, '#8cff9e');
+              this.floater(hp.x, hp.y - 18, `+${amt}`, '#8cff9e');
               this.pHeal.explode(5, hp.x, hp.y);
               healed = true;
             }
@@ -564,7 +565,7 @@ Object.assign(MainScene.prototype, {
     const p = h.img.body.position;
     this.pSpark.explode(10, p.x, p.y);
     this.pSmoke.explode(4, p.x, p.y);
-    this.floater(p.x, p.y - 30, '阵亡', '#ff5252');
+    this.floater(p.x, p.y - 18, '阵亡', '#ff5252');
     this.toDestroy.push({ kind: 'hero', ref: h });
     const c = state.castles[h.side];
     if (state.activeHeroIds[h.side] === h.id) {
@@ -679,7 +680,7 @@ Object.assign(MainScene.prototype, {
         if (!h.alive || h.removed) continue;
         if (h.side === owner && inOwnCastleZone(owner, x, y)) continue;
         const hp = h.img.body.position;
-        if (Math.abs(x - hp.x) <= 8 && Math.abs(y - hp.y) <= 11) return { kind: 'hero', ref: h };
+        if (Math.abs(x - hp.x) <= 6 && Math.abs(y - hp.y) <= 8.5) return { kind: 'hero', ref: h };
       }
     }
     return null;
@@ -692,7 +693,7 @@ Object.assign(MainScene.prototype, {
     const dx = px - hx;
     if (dx > 6) state.aimFacing = 1;
     else if (dx < -6) state.aimFacing = -1;
-    state.aimMuzzle = { x: hx + state.aimFacing * 8, y: hy - 10 };
+    state.aimMuzzle = { x: hx + state.aimFacing * 6, y: hy - 8 };
     const mdx = px - state.aimMuzzle.x;
     const mdy = py - state.aimMuzzle.y;
     const fx = Math.max(1, mdx * state.aimFacing);
@@ -742,12 +743,12 @@ Object.assign(MainScene.prototype, {
         const col = state.turn === 0 ? 0x4fc3f7 : 0xff8a65;
         const now = this.time.now;
         const bob = Math.sin(now * 0.006) * 3;
-        this.previewGfx.lineStyle(2.5, col, 0.9);
-        this.previewGfx.strokeCircle(hx, hy + 1, 15 + Math.sin(now * 0.005) * 1.2);
+        this.previewGfx.lineStyle(2.2, col, 0.9);
+        this.previewGfx.strokeCircle(hx, hy + 1, 11 + Math.sin(now * 0.005) * 1.0);
         this.previewGfx.fillStyle(col, 0.95);
-        this.previewGfx.fillTriangle(hx - 5, hy - 31 + bob, hx + 5, hy - 31 + bob, hx, hy - 40 + bob);
-        this.previewGfx.lineStyle(2, 0xffffff, 0.85);
-        this.previewGfx.strokeTriangle(hx - 5, hy - 31 + bob, hx + 5, hy - 31 + bob, hx, hy - 40 + bob);
+        this.previewGfx.fillTriangle(hx - 4, hy - 24 + bob, hx + 4, hy - 24 + bob, hx, hy - 31 + bob);
+        this.previewGfx.lineStyle(1.8, 0xffffff, 0.85);
+        this.previewGfx.strokeTriangle(hx - 4, hy - 24 + bob, hx + 4, hy - 24 + bob, hx, hy - 31 + bob);
       }
     }
     if (state.phase !== 'aim' || !state.drag || !state.drag.active || !state.drag.moved) {
@@ -826,7 +827,7 @@ Object.assign(MainScene.prototype, {
     state.aimHero = hero;
     state.aimFacing = -1;
     const def = hero.def;
-    const muzzle = { x: hero.img.x - 8, y: hero.img.y - 10 };
+    const muzzle = { x: hero.img.x - 6, y: hero.img.y - 8 };
     const enemy = state.castles[0];
     const aliveHeroes = enemy.heroes.filter(h => h.alive);
     let tx, ty;
@@ -907,7 +908,7 @@ Object.assign(MainScene.prototype, {
         for (const pk of state.pickups.slice()) {
           if (pk.taken) continue;
           const py = pk.img ? pk.img.y : pk.y0;
-          if (Math.hypot(p.x - pk.x, p.y - py) < 24) this.collectPickup(pk, s.owner);
+          if (Math.hypot(p.x - pk.x, p.y - py) < 20) this.collectPickup(pk, s.owner);
         }
       }
       if (p.x < -80 || p.x > W + 80 || p.y > H + 120 || s.age > 7) {

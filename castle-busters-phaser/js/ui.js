@@ -19,16 +19,6 @@ const UI = {
   p2Ghost: document.getElementById('p2Ghost'),
   roundInfo: document.getElementById('roundInfo'),
   turnInfo: document.getElementById('turnInfo'),
-  buildPanel: document.getElementById('buildPanel'),
-  buildTitle: document.getElementById('buildTitle'),
-  buildHint: document.getElementById('buildHint'),
-  palette: document.getElementById('palette'),
-  heroPalette: document.getElementById('heroPalette'),
-  btnAuto: document.getElementById('btnAuto'),
-  btnClear: document.getElementById('btnClear'),
-  btnMenu: document.getElementById('btnMenu'),
-  btnSound: document.getElementById('btnSound'),
-  btnBuildNext: document.getElementById('btnBuildNext'),
   battlePanel: document.getElementById('battlePanel'),
   turnTitle: document.getElementById('turnTitle'),
   crewBonus: document.getElementById('crewBonus'),
@@ -96,9 +86,10 @@ function distToRect(px, py, r) {
   return Math.hypot(dx, dy);
 }
 
-function defaultBuildData() {
+// 预设城堡快照（布局 Map + 英雄列表）
+function presetSnapshot(preset) {
   const layout = new Map();
-  DEFAULT_LAYOUT.forEach((row, r) => {
+  preset.rows.forEach((row, r) => {
     for (let c = 0; c < CFG.cols; c++) {
       const ch = row[c];
       if (ch === 'S') layout.set(c + ',' + r, 'stone');
@@ -106,179 +97,11 @@ function defaultBuildData() {
       else if (ch === 'R') layout.set(c + ',' + r, 'roof');
     }
   });
-  const heroes = DEFAULT_HEROES.map(h => ({ id: h.id, c: h.c, r: h.r }));
-  return { layout, heroes };
-}
-
-// ---------- 建造界面 ----------
-function setBuildHint(text) {
-  UI.buildHint.textContent = text;
-}
-
-function buildPalettes() {
-  UI.palette.innerHTML = '<span class="label">建筑</span>';
-  for (const id of BLOCK_ORDER) {
-    const def = BLOCK_TYPES[id];
-    const btn = document.createElement('button');
-    btn.className = 'chip';
-    btn.dataset.kind = 'block';
-    btn.dataset.id = id;
-    btn.textContent = `${def.name} ${def.hp}`;
-    btn.title = def.desc;
-    btn.addEventListener('click', () => {
-      if (!state || state.screen !== 'build') return;
-      state.build.selected = { kind: 'block', id };
-      sfxUiClick();
-      updateBuildUI();
-      sceneRef.refreshBuildGhost();
-    });
-    UI.palette.appendChild(btn);
-  }
-  const er = document.createElement('button');
-  er.className = 'chip';
-  er.dataset.kind = 'erase';
-  er.textContent = '橡皮擦';
-  er.title = '点击已放置的方块或英雄将其移除';
-  er.addEventListener('click', () => {
-    if (!state || state.screen !== 'build') return;
-    state.build.selected = { kind: 'erase' };
-    sfxUiClick();
-    updateBuildUI();
-    sceneRef.refreshBuildGhost();
-  });
-  UI.palette.appendChild(er);
-
-  UI.heroPalette.innerHTML = '<span class="label">英雄</span>';
-  for (const h of HEROES) {
-    const btn = document.createElement('button');
-    btn.className = 'chip';
-    btn.dataset.kind = 'hero';
-    btn.dataset.id = h.id;
-    btn.textContent = `${h.name} · ${h.weapon}`;
-    btn.title = h.desc;
-    btn.addEventListener('click', () => {
-      if (!state || state.screen !== 'build') return;
-      state.build.selected = { kind: 'hero', id: h.id };
-      sfxUiClick();
-      updateBuildUI();
-      sceneRef.refreshBuildGhost();
-    });
-    UI.heroPalette.appendChild(btn);
-  }
-}
-
-function updateBuildUI() {
-  if (!state || state.screen !== 'build' || !state.build) return;
-  const B = state.build;
-  const isAI = state.config.mode === 'ai' && B.side === 1;
-  UI.buildTitle.textContent = B.side === 0
-    ? `${TEAMS[0].name}（玩家 1）建造你的城堡`
-    : `${TEAMS[1].name}${isAI ? '（AI）' : '（玩家 2）'} 建造你的城堡`;
-
-  for (const btn of UI.palette.querySelectorAll('.chip')) {
-    const kind = btn.dataset.kind;
-    const id = btn.dataset.id;
-    const active = B.selected && B.selected.kind === kind && (kind === 'erase' || B.selected.id === id);
-    btn.classList.toggle('active', !!active);
-  }
-  for (const btn of UI.heroPalette.querySelectorAll('.chip')) {
-    const id = btn.dataset.id;
-    const h = HERO_MAP[id];
-    const placed = B.heroes.some(x => x.id === id);
-    const active = B.selected && B.selected.kind === 'hero' && B.selected.id === id;
-    btn.classList.toggle('active', !!active);
-    btn.classList.toggle('placed', placed);
-    btn.textContent = `${h.name} · ${h.weapon}${placed ? ' ✓' : ''}`;
-  }
-  UI.btnBuildNext.textContent = (B.side === 0 && state.config.mode === 'pvp')
-    ? '完成建造（轮到红队）→'
-    : '开始战斗 →';
-}
-
-function cellHeroAt(c, r) {
-  return state.build.heroes.find(h => h.c === c && h.r === r) || null;
-}
-
-function validateBuildCell(c, r) {
-  const B = state.build;
-  if (!B) return false;
-  if (c < 0 || c >= CFG.cols || r < 0 || r >= CFG.rows) return false;
-  const sel = B.selected;
-  if (!sel) return false;
-  const key = c + ',' + r;
-  if (sel.kind === 'erase') return B.layout.has(key) || !!cellHeroAt(c, r);
-  if (sel.kind === 'block') return !cellHeroAt(c, r);
-  if (sel.kind === 'hero') {
-    if (B.layout.has(key)) return false;
-    const occ = cellHeroAt(c, r);
-    if (occ && occ.id !== sel.id) return false;
-    const below = r === CFG.rows - 1 || B.layout.has(c + ',' + (r + 1));
-    return below;
-  }
-  return false;
-}
-
-function clickBuildCell(c, r) {
-  if (!state || state.screen !== 'build') return;
-  if (!validateBuildCell(c, r)) { sfxDenied(); return; }
-  const B = state.build;
-  const sel = B.selected;
-  const key = c + ',' + r;
-  if (sel.kind === 'erase') sfxRemove(); else sfxPlace();
-  if (sel.kind === 'erase') {
-    const h = cellHeroAt(c, r);
-    if (h) {
-      B.heroes = B.heroes.filter(x => x !== h);
-    } else {
-      B.layout.delete(key);
-      const above = cellHeroAt(c, r - 1);
-      if (above) {
-        const still = (r - 1 === CFG.rows - 1) || B.layout.has(c + ',' + r);
-        if (!still) B.heroes = B.heroes.filter(x => x !== above);
-      }
-    }
-  } else if (sel.kind === 'block') {
-    B.layout.set(key, sel.id);
-  } else if (sel.kind === 'hero') {
-    const occ = cellHeroAt(c, r);
-    if (occ) {
-      occ.c = c; occ.r = r;
-    } else {
-      const existing = B.heroes.find(h => h.id === sel.id);
-      if (existing) {
-        existing.c = c; existing.r = r;
-      } else {
-        B.heroes.push({ id: sel.id, c, r });
-      }
-    }
-  }
-  sceneRef.renderBuildPreview();
-  updateBuildUI();
-  setBuildHint(`已放置：${B.layout.size} 块建筑，${B.heroes.length} 名英雄`);
-}
-
-function finishBuild() {
-  if (!state || state.screen !== 'build' || !state.build) return;
-  const B = state.build;
-  if (B.heroes.length === 0) {
-    setBuildHint('至少需要放置 1 名英雄才能开战！');
-    return;
-  }
-  if (B.layout.size === 0) {
-    setBuildHint('至少需要放置 1 块建筑方块！');
-    return;
-  }
-  const snapshot = {
-    layout: new Map(B.layout),
-    heroes: B.heroes.map(h => ({ id: h.id, c: h.c, r: h.r })),
+  return {
+    name: preset.name,
+    layout,
+    heroes: preset.heroes.map(h => ({ id: h.id, c: h.c, r: h.r })),
   };
-  if (state.config.mode === 'ai' && B.side === 0) {
-    sceneRef.startBattle(snapshot, defaultBuildData());
-  } else if (B.side === 0) {
-    sceneRef.startBuild(1, { p1Data: snapshot });
-  } else {
-    sceneRef.startBattle(B.p1Data, snapshot);
-  }
 }
 
 // ---------- 战斗 HUD ----------
@@ -397,7 +220,7 @@ function refreshMenuUI() {
   renderChips(UI.modeChips, MODE_OPTIONS, 'mode');
   renderChips(UI.themeChips, THEME_OPTIONS, 'themeId');
   if (setupSel.themeId === 'random') {
-    UI.themeDesc.textContent = '每局随机选择战场；山景构图、地形剖面（双丘 / 高台 / 中央山丘 / 深谷等）与城堡站位都会随机变化。';
+    UI.themeDesc.textContent = '每局随机选择战场；地形（挡路大山 / 锯齿群峰 / 大裂谷 / 阶梯台地 / 拐弯山丘 / 孤峰石柱等）与城堡站位都会随机变化，双方随机分配小城堡直接开战。';
   } else {
     const th = THEMES[setupSel.themeId];
     UI.themeDesc.textContent = th ? `${th.name}：${th.desc}；每局随机山景构图、地形与城堡站位。` : '';
@@ -425,7 +248,7 @@ function hideTutorial() {
 
 function syncSoundButtons() {
   const label = `音效：${soundOn ? '开' : '关'}`;
-  for (const b of [UI.btnSound, UI.btnBattleSound, UI.menuSound]) {
+  for (const b of [UI.btnBattleSound, UI.menuSound]) {
     if (b) b.textContent = label;
   }
 }
@@ -442,38 +265,13 @@ function initUI() {
   uiInited = true;
   soundOn = Store.get('sound', true) !== false;
   syncSoundButtons();
-  buildPalettes();
   refreshMenuUI();
 
   UI.startBtn.addEventListener('click', () => { sfxUiClick(); hideMenu(); sceneRef.startSession({ mode: setupSel.mode, themeId: setupSel.themeId }); });
-  UI.btnMenu.addEventListener('click', () => { sfxUiClick(); showMenu(); });
   UI.btnBattleMenu.addEventListener('click', () => { sfxUiClick(); showMenu(); });
-  UI.btnSound.addEventListener('click', toggleSound);
   UI.btnBattleSound.addEventListener('click', toggleSound);
   if (UI.menuSound) UI.menuSound.addEventListener('click', toggleSound);
   window.addEventListener('pointerdown', () => { ensureAudio(); }, { passive: true });
-  UI.btnBuildNext.addEventListener('click', () => { sfxUiClick(); finishBuild(); });
-
-  UI.btnAuto.addEventListener('click', () => {
-    if (!state || state.screen !== 'build') return;
-    sfxUiClick();
-    const data = defaultBuildData();
-    state.build.layout = data.layout;
-    state.build.heroes = data.heroes;
-    sceneRef.renderBuildPreview();
-    updateBuildUI();
-    setBuildHint('已恢复默认示例布局，可继续修改');
-  });
-
-  UI.btnClear.addEventListener('click', () => {
-    if (!state || state.screen !== 'build') return;
-    sfxUiClick();
-    state.build.layout.clear();
-    state.build.heroes = [];
-    sceneRef.renderBuildPreview();
-    updateBuildUI();
-    setBuildHint('已清空，点击网格重新搭建');
-  });
 
   UI.btnRematch.addEventListener('click', () => {
     if (!state.p1Data || !state.p2Data) return;
@@ -483,6 +281,6 @@ function initUI() {
 
   UI.btnRebuild.addEventListener('click', () => {
     sfxUiClick();
-    sceneRef.startBuild(0, null);
+    sceneRef.startSession(state.config || { mode: setupSel.mode, themeId: setupSel.themeId });
   });
 }

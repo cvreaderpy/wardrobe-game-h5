@@ -7,15 +7,15 @@ const CFG = {
   // Matter 重力：gravity.y = 0.9 → 每 tick 加速度约 0.25 px/tick²（≈ 900 px/s²）
   gravityY: 0.9,
   gravityPerTick: 0.25,
-  maxSpeed: 15.4,       // 力度 100 时的初速度（px/tick）
-  cell: 24,             // 小方格：城堡更精致，给地形留出大片舞台
+  maxSpeed: 15.8,       // 力度 100 时的初速度（px/tick）
+  cell: 18,             // 精致小城堡：把舞台让给夸张地形
   cols: 7,
   rows: 7,
-  chassisH: 16,
-  chassisOverhang: 10,
+  chassisH: 12,
+  chassisOverhang: 8,
   groundY: 472,
-  heroHp: 55,
-  chassisHp: 220,
+  heroHp: 48,
+  chassisHp: 180,
   settleTime: 0.95,     // 弹道结束后切回合的等待秒数
   impactThreshold: 4.2, // 碰撞速度超过该值开始造成坠落/砸伤
   impactDmg: 7.5,
@@ -33,48 +33,48 @@ const TEAMS = [
 ];
 
 const BLOCK_TYPES = {
-  stone: { id: 'stone', name: '石墙', hp: 60, desc: '坚固墙体 · 血量 60' },
-  wood: { id: 'wood', name: '木梁', hp: 36, desc: '轻便木梁 · 血量 36' },
-  roof: { id: 'roof', name: '屋顶', hp: 44, desc: '彩色塔顶 · 血量 44' },
+  stone: { id: 'stone', name: '石墙', hp: 50, desc: '坚固墙体 · 血量 50' },
+  wood: { id: 'wood', name: '木梁', hp: 30, desc: '轻便木梁 · 血量 30' },
+  roof: { id: 'roof', name: '屋顶', hp: 36, desc: '彩色塔顶 · 血量 36' },
 };
 const BLOCK_ORDER = ['stone', 'wood', 'roof'];
 
 const HEROES = [
   {
     id: 'knight', name: '骑士', weapon: '加农炮',
-    desc: '标准炮弹：伤害 36，爆炸范围 42，弹坑 28（贴脸命中可拆木梁/屋顶）',
-    dmg: 36, radius: 42, dig: 28, knock: 4, ammoMax: 4, startAmmo: 4,
-    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_ball', shotRadius: 6,
+    desc: '标准炮弹：伤害 30，爆炸范围 32，弹坑 21（贴脸命中可拆木梁/屋顶）',
+    dmg: 30, radius: 32, dig: 21, knock: 3, ammoMax: 4, startAmmo: 4,
+    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_ball', shotRadius: 4.5,
   },
   {
     id: 'bomber', name: '爆破手', weapon: '大炸弹',
-    desc: '大范围爆破：伤害 60，爆炸范围 60，弹坑 42（中心可直接炸碎石墙并掀飞周围方块）',
-    dmg: 60, radius: 60, dig: 42, knock: 6, ammoMax: 2, startAmmo: 2,
-    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_bomb', shotRadius: 8,
+    desc: '大范围爆破：伤害 50，爆炸范围 45，弹坑 32（中心可直接炸碎石墙并掀飞周围方块）',
+    dmg: 50, radius: 45, dig: 32, knock: 4.5, ammoMax: 2, startAmmo: 2,
+    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_bomb', shotRadius: 6,
   },
   {
     id: 'gunner', name: '散弹手', weapon: '三连散弹',
-    desc: '一次三发扇形：单发伤害 16，爆炸范围 30，弹坑 18',
-    dmg: 16, radius: 30, dig: 18, knock: 2.8, ammoMax: 2, startAmmo: 2,
-    shots: 3, spread: 7, pierce: 0, shotTex: 'shot_pellet', shotRadius: 5.5,
+    desc: '一次三发扇形：单发伤害 13，爆炸范围 23，弹坑 14',
+    dmg: 13, radius: 23, dig: 14, knock: 2, ammoMax: 2, startAmmo: 2,
+    shots: 3, spread: 7, pierce: 0, shotTex: 'shot_pellet', shotRadius: 4,
   },
   {
     id: 'lancer', name: '钻地手', weapon: '穿甲弹',
-    desc: '穿透 1 个方块后爆炸：伤害 46，爆炸范围 34，弹坑 30',
-    dmg: 46, radius: 34, dig: 30, knock: 4, ammoMax: 1, startAmmo: 1,
-    shots: 1, spread: 0, pierce: 1, shotTex: 'shot_drill', shotRadius: 7,
+    desc: '穿透 1 个方块后爆炸：伤害 38，爆炸范围 26，弹坑 23',
+    dmg: 38, radius: 26, dig: 23, knock: 3, ammoMax: 1, startAmmo: 1,
+    shots: 1, spread: 0, pierce: 1, shotTex: 'shot_drill', shotRadius: 5.5,
   },
   {
     id: 'medic', name: '牧师', weapon: '圣光弹',
-    desc: '支援：伤害 20 / 范围 44，爆炸治疗范围内友军 +24 生命，并修复友方方块 +22',
-    dmg: 20, radius: 44, dig: 12, knock: 2.5, heal: 24, repair: 22, ammoMax: 2, startAmmo: 2,
-    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_holy', shotRadius: 6,
+    desc: '支援：伤害 16 / 范围 33，爆炸治疗范围内友军 +20 生命，并修复友方方块 +18',
+    dmg: 16, radius: 33, dig: 9, knock: 2, heal: 20, repair: 18, ammoMax: 2, startAmmo: 2,
+    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_holy', shotRadius: 4.5,
   },
   {
     id: 'drummer', name: '鼓手', weapon: '战鼓炮',
-    desc: '士气：伤害 32 / 范围 42 / 弹坑 26；只要鼓手存活，己方全体英雄伤害 +15%',
-    dmg: 32, radius: 42, dig: 26, knock: 4, auraDmg: 0.15, ammoMax: 3, startAmmo: 3,
-    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_ball', shotRadius: 6,
+    desc: '士气：伤害 26 / 范围 32 / 弹坑 20；只要鼓手存活，己方全体英雄伤害 +15%',
+    dmg: 26, radius: 32, dig: 20, knock: 3, auraDmg: 0.15, ammoMax: 3, startAmmo: 3,
+    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_ball', shotRadius: 4.5,
   },
 ];
 const HERO_MAP = {};
@@ -94,6 +94,44 @@ const DEFAULT_HEROES = [
   { id: 'bomber', c: 4, r: 5 },
   { id: 'gunner', c: 2, r: 3 },
   { id: 'lancer', c: 4, r: 3 },
+];
+
+// ---------- 预设城堡（每局随机分配给双方，不再手动建造） ----------
+function layoutFromRows(rows) {
+  const m = new Map();
+  rows.forEach((row, r) => {
+    for (let c = 0; c < CFG.cols; c++) {
+      const ch = row[c];
+      if (ch === 'S') m.set(c + ',' + r, 'stone');
+      else if (ch === 'W') m.set(c + ',' + r, 'wood');
+      else if (ch === 'R') m.set(c + ',' + r, 'roof');
+    }
+  });
+  return m;
+}
+
+const CASTLE_PRESETS = [
+  {
+    name: '双塔堡',
+    rows: DEFAULT_LAYOUT,
+    heroes: DEFAULT_HEROES,
+  },
+  {
+    name: '圣光堡',
+    rows: ['R.....R', 'SS...SS', 'SW...WS', 'SW.S.WS', 'SWWSWWS', 'SW.S.WS', 'SSSSSSS'],
+    heroes: [
+      { id: 'medic', c: 2, r: 5 }, { id: 'drummer', c: 4, r: 5 },
+      { id: 'knight', c: 2, r: 3 }, { id: 'bomber', c: 4, r: 3 },
+    ],
+  },
+  {
+    name: '突击堡',
+    rows: ['R.....R', 'SS...SS', 'SS...SS', 'SW...WS', 'SWWSWWS', 'SW.S.WS', 'SSSSSSS'],
+    heroes: [
+      { id: 'lancer', c: 2, r: 5 }, { id: 'gunner', c: 4, r: 5 },
+      { id: 'bomber', c: 2, r: 3 }, { id: 'knight', c: 4, r: 3 },
+    ],
+  },
 ];
 
 const THEMES = {

@@ -94,9 +94,6 @@
   button.mini { min-height: 34px; padding: 4px 10px; font-size: 12px; border-radius: 8px; }
   .spacer { flex: 1 1 auto; }
 
-  .buildHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
-  .buildTitle { font-size: 16px; font-weight: 800; color: #ffd54f; }
-  .buildHint { font-size: 12px; color: #8fa1ba; }
   .hint { font-size: 12px; color: #7f8ea6; margin-top: 8px; text-align: center; line-height: 1.6; }
 
   .battleHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 8px; }
@@ -226,23 +223,6 @@
 
   <div id="game-wrap"><div id="tutHint">按住画面拖拽瞄准 · 松手发射</div></div>
 
-  <div class="panel" id="buildPanel" style="display:none">
-    <div class="buildHead">
-      <div class="buildTitle" id="buildTitle">蓝队建造你的城堡</div>
-      <div class="buildHint" id="buildHint">选择下方方块/英雄，点击网格放置；再点已有的方块可覆盖；橡皮擦可删除</div>
-    </div>
-    <div class="palette" id="palette"></div>
-    <div class="palette" id="heroPalette"></div>
-    <div class="actions">
-      <button id="btnAuto">自动布置</button>
-      <button id="btnClear">清空</button>
-      <button id="btnMenu">更换战场 / 模式</button>
-      <button id="btnSound">音效：开</button>
-      <span class="spacer"></span>
-      <button id="btnBuildNext" class="primary">完成建造 →</button>
-    </div>
-  </div>
-
   <div class="panel" id="battlePanel" style="display:none">
     <div class="battleHead">
       <span class="turnTitle" id="turnTitle">蓝队回合</span>
@@ -261,11 +241,11 @@
     <div class="overStats" id="overStats"></div>
     <div class="actions">
       <button id="btnRematch">用相同城堡再战一局</button>
-      <button id="btnRebuild" class="primary">重新建造</button>
+      <button id="btnRebuild" class="primary">换新战场再战</button>
     </div>
   </div>
 
-  <div class="hint" id="hint">Phaser 3 + Matter.js 物理引擎 · 真刚体塌方 · 可破坏地形 · 空投补给 · 每局随机地形/山景/城堡站位</div>
+  <div class="hint" id="hint">Phaser 3 + Matter.js 物理引擎 · 真刚体塌方 · 可破坏地形 · 空投补给 · 每局随机夸张地形与预设小城堡</div>
 </div>
 
 <div class="modal show" id="menu">
@@ -277,10 +257,10 @@
     </div>
     <div class="menu-body">
       <div class="menu-rules">
-        <div><b>① 建造</b> 7×7 网格搭城堡，放 6 种英雄</div>
+        <div><b>① 开局</b> 每方随机分配一座小城堡（含 4 名英雄）直接开战</div>
         <div><b>② 瞄准</b> 拖拽定角度与力度，松手发射</div>
-        <div><b>③ 破坏</b> 炸碎方块、掀飞塔楼、炸出弹坑</div>
-        <div><b>④ 补给</b> 炮弹穿过空投补给可得弹药/修复/强化</div>
+        <div><b>③ 地形</b> 挡路大山、大裂谷、阶梯台地、孤峰石柱…炸出弹坑改天换地</div>
+        <div><b>④ 补给与回合</b> 炮弹穿空投得弹药/修复/强化；每方 10 回合，打空或打满比拼</div>
       </div>
       <div class="setup-row">
         <label>模式</label>
@@ -293,7 +273,7 @@
       </div>
       <div class="modal-actions">
         <button id="menuSound" class="chip small">音效：开</button>
-        <button id="startBtn" class="primary">开始建造</button>
+        <button id="startBtn" class="primary">开始对战</button>
       </div>
     </div>
   </div>
