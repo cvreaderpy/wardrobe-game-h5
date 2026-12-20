@@ -86,3 +86,35 @@ function sfxWin() {
     setTimeout(() => playTone(f, 0.2, 'triangle', 0.16), i * 120);
   });
 }
+
+// ---------- 界面与事件音效（带轻微变调，避免重复机械感） ----------
+function sfxUiClick() {
+  playTone(620 + Math.random() * 60, 0.05, 'triangle', 0.07, 420);
+}
+function sfxDenied() {
+  playTone(180, 0.12, 'square', 0.06, 120);
+  playTone(140, 0.14, 'square', 0.05, 100);
+}
+function sfxPlace() {
+  playTone(260 + Math.random() * 30, 0.07, 'triangle', 0.09, 180);
+  playNoise(0.05, 0.08, 900);
+}
+function sfxRemove() {
+  playTone(300, 0.08, 'triangle', 0.07, 140);
+}
+function sfxTurn() {
+  playTone(440, 0.1, 'triangle', 0.09);
+  setTimeout(() => playTone(660, 0.14, 'triangle', 0.09), 90);
+}
+function sfxPickup() {
+  const notes = [784, 988, 1319];
+  notes.forEach((f, i) => setTimeout(() => playTone(f, 0.12, 'triangle', 0.11), i * 70));
+}
+function sfxHeal() {
+  playTone(523, 0.12, 'sine', 0.09);
+  setTimeout(() => playTone(784, 0.16, 'sine', 0.09), 80);
+}
+function sfxCrater() {
+  playNoise(0.22, 0.14, 300);
+  playTone(70, 0.22, 'sine', 0.12, 40);
+}

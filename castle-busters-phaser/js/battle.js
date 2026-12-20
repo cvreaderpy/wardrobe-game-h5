@@ -39,6 +39,12 @@ function fireActive() {
   if (!hero || !state.aimMuzzle || hero.ammo <= 0) return;
   hero.ammo--;
   const def = hero.def;
+  const mult = sideDamageMult(hero.side);
+  let powerShot = false;
+  if (state.buffs[hero.side].powerShots > 0) {
+    state.buffs[hero.side].powerShots--;
+    powerShot = true;
+  }
   const rad = state.aimAngle * Math.PI / 180;
   const dir = state.aimFacing;
   const speed = (state.aimPower / 100) * CFG.maxSpeed;
@@ -58,7 +64,7 @@ function fireActive() {
     body.kind = 'shot';
     body.side = hero.side;
     const shot = {
-      img, body, owner: state.turn, def,
+      img, body, owner: state.turn, def, mult, powerShot,
       pierce: def.pierce || 0, ignored: new Set(), age: 0, trailT: 0, removed: false, escaped: false,
     };
     body.ref = shot;
@@ -71,6 +77,9 @@ function fireActive() {
   if (S.previewGfx) S.previewGfx.clear();
   if (S.aimLabel) S.aimLabel.setVisible(false);
   sfxFire();
+  hideTutorial();
+  Store.set('tut', true);
+  if (state.stats) state.stats.shots[hero.side]++;
   for (const s of state.shots) {
     S.pSpark.explode(5, s.body.position.x, s.body.position.y);
     S.pSmoke.explode(1, s.body.position.x, s.body.position.y);
@@ -104,7 +113,13 @@ Object.assign(MainScene.prototype, {
     state.phase = 'aim';
     state.turn = 0;
     state.round = 1;
+    this.clearPickups();
     state.shots = [];
+    state.pickups = [];
+    state.buffs = [{ powerShots: 0 }, { powerShots: 0 }];
+    state.stats = freshStats();
+    state.overReason = null;
+    state._pickupSpawned = false;
     state.activeHeroIds = [null, null];
     state.winner = null;
     state.settleTimer = 0;
@@ -216,20 +231,50 @@ Object.assign(MainScene.prototype, {
     updateAimFromHero();
     syncBattleUI();
     const ai = state.config.mode === 'ai' && side === 1;
-    this.showBanner(`${TEAMS[side].name}${ai ? '（AI）' : ''}回合`);
+    let extra = '';
+    if (state._pickupSpawned) { extra = ' · 空投补给！'; state._pickupSpawned = false; }
+    this.showBanner(`${TEAMS[side].name}${ai ? '（AI）' : ''}回合${extra}`);
+    sfxTurn();
+    if (!ai && Store.get('tut', false) !== true) showTutorial();
+    else hideTutorial();
   },
 
   nextTurn() {
     const next = 1 - state.turn;
     if (next === 0) {
+      if (state.round >= CFG.maxRounds) {
+        this.finishByRounds();
+        return;
+      }
       state.round++;
       for (const castle of state.castles) {
         for (const h of castle.heroes) {
           if (h.alive) h.ammo = Math.min(h.def.ammoMax, h.ammo + 1);
         }
       }
+      if (state.round % CFG.pickupInterval === 0) {
+        this.spawnPickup();
+        if (state.round >= 4 && state.pickups.length < 2) this.spawnPickup();
+        state._pickupSpawned = true;
+      }
     }
     this.beginTurn(next, false);
+  },
+
+  finishByRounds() {
+    if (state.phase === 'over') return;
+    const f0 = castlePct(state.castles[0]), f1 = castlePct(state.castles[1]);
+    state.winner = Math.abs(f0 - f1) < 0.005 ? -1 : (f0 > f1 ? 0 : 1);
+    state.overReason = 'rounds';
+    state.phase = 'over';
+    state.drag = null;
+    state.previewPts = null;
+    if (this.previewGfx) this.previewGfx.clear();
+    if (this.aimLabel) this.aimLabel.setVisible(false);
+    hideTutorial();
+    sfxWin();
+    showOverUI();
+    syncBattleUI();
   },
 
   // ---------- Matter 碰撞事件 ----------
@@ -285,7 +330,7 @@ Object.assign(MainScene.prototype, {
       if (!shot.ignored.has(b)) {
         shot.pierce--;
         shot.ignored.add(b);
-        const dmg = Math.round(shot.def.dmg * 0.6);
+        const dmg = Math.round(shot.def.dmg * (shot.mult || 1) * (shot.powerShot ? 1.4 : 1) * 0.6);
         this.damageBlock(b, dmg);
         this.pSpark.explode(6, p.x, p.y);
         this.pSmoke.explode(2, p.x, p.y);
@@ -293,7 +338,7 @@ Object.assign(MainScene.prototype, {
           // 穿透耗尽后若已卡在方块内部则立即爆炸
           if (this.hitAtPoint(p.x, p.y, shot.owner, shot.age, shot.ignored)) {
             this.removeShot(shot);
-            this.explode(p.x, p.y, shot.def);
+            this.explode(p.x, p.y, shot.def, shot.mult, shot.owner, shot.powerShot);
           }
         }
         return;
@@ -303,9 +348,9 @@ Object.assign(MainScene.prototype, {
     if (other.kind === 'ground') {
       // 地面碰撞：以真实地形表面为爆心，弹坑深度更准确
       const gy = terrainAt(p.x);
-      this.explode(p.x, Math.max(gy - 2, Math.min(p.y, gy)), shot.def);
+      this.explode(p.x, Math.max(gy - 2, Math.min(p.y, gy)), shot.def, shot.mult, shot.owner, shot.powerShot);
     } else {
-      this.explode(p.x, p.y, shot.def);
+      this.explode(p.x, p.y, shot.def, shot.mult, shot.owner, shot.powerShot);
     }
   },
 
@@ -323,20 +368,30 @@ Object.assign(MainScene.prototype, {
   },
 
   // ---------- 爆炸 ----------
-  explode(x, y, def) {
-    const R = def.radius;
+  explode(x, y, def, mult, ownerSide, powerShot) {
+    const eff = (mult || 1) * (powerShot ? 1.4 : 1);
+    const R = def.radius * (powerShot ? 1.12 : 1);
+    const baseDmg = def.dmg * eff;
+    const friendlySupport = !!def.heal && ownerSide !== undefined;
+    let dealt = 0;
     this.spawnRing(x, y, R);
     this.pFire.explode(Math.round(10 + R / 6), x, y);
     this.pSpark.explode(Math.round(12 + R / 4), x, y);
     this.pSmoke.explode(Math.round(6 + R / 14), x, y);
-    this.cameras.main.shake(180, Math.min(0.014, 0.004 + R / 13000));
+    if (!state.reducedMotion) {
+      this.cameras.main.shake(180, Math.min(0.014, 0.004 + R / 13000));
+      this.tweens.killTweensOf(this.cameras.main);
+      this.cameras.main.zoom = 1.045;
+      this.tweens.add({ targets: this.cameras.main, zoom: 1, duration: 240, ease: 'Quad.out' });
+    }
     sfxBoom(R);
     // 炸出弹坑（地形可破坏）
-    const digR = def.dig || 0;
+    const digR = (def.dig || 0) * (powerShot ? 1.15 : 1);
     if (digR > 0) {
       const oldGround = terrainAt(x);
       if (carveTerrain(x, y, digR)) {
         this.onTerrainChanged();
+        sfxCrater();
         const P = BG_PALETTES[state.field.themeId] || BG_PALETTES.jungle;
         try {
           this.pDirt.setParticleTint(parseInt(P.soilMid.slice(1), 16));
@@ -345,59 +400,111 @@ Object.assign(MainScene.prototype, {
       }
     }
     for (const c of state.castles) {
-      for (const b of c.blocks) {
-        if (!b.alive || b.removed) continue;
-        const body = b.img.body;
-        const bp = body.position;
-        const d = distToRect(x, y, { x: bp.x - CELL / 2, y: bp.y - CELL / 2, w: CELL, h: CELL });
-        if (d < R) {
-          const kd = clamp(1 - d / R, 0, 1);
-          const dmg = Math.round(def.dmg * clamp(1.2 - 0.8 * (d / R), 0.35, 1.2));
-          if (dmg > 0) this.damageBlock(b, dmg);
-          // 冲击波：把方块向外掀飞，靠近爆炸中心的更容易被炸散
-          const dx = bp.x - x, dy = bp.y - y;
-          const len = Math.hypot(dx, dy) || 1;
-          const power = (def.knock || 5) * kd;
-          if (body.isSleeping) M.Sleeping.set(body, false);
-          M.Body.setVelocity(body, {
-            x: body.velocity.x + (dx / len) * power,
-            y: body.velocity.y + (dy / len) * power - power * 0.35,
-          });
-        }
-      }
-      const ch = c.chassis;
-      if (ch && !ch.removed && ch.hp > 0) {
-        const d = distToRect(x, y, { x: ch.cx - ch.w / 2, y: ch.cy - ch.h / 2, w: ch.w, h: ch.h });
-        if (d < R) {
-          const dmg = Math.round(def.dmg * 0.8 * clamp(1.2 - 0.8 * (d / R), 0.35, 1.2));
-          if (dmg > 0) {
-            ch.hp = Math.max(0, ch.hp - dmg);
-            this.floater(ch.cx, ch.cy - 34, `-${dmg}`, '#ffd54f');
-            if (ch.hp <= 0) this.toDestroy.push({ kind: 'chassis', ref: ch });
-          }
-        }
-      }
-      for (const h of c.heroes) {
-        if (!h.alive || h.removed) continue;
-        const hp = h.img.body.position;
-        const d = Math.hypot(hp.x - x, hp.y - y);
-        if (d < R) {
-          const dmg = Math.round(def.dmg * 1.1 * clamp(1.2 - 0.8 * (d / R), 0.35, 1.2));
-          if (dmg > 0) {
-            h.hp = Math.max(0, h.hp - dmg);
-            this.floater(hp.x, hp.y - 30, `-${dmg}`, '#ff8a65');
-            const kd = Math.max(0.25, 1 - d / R);
-            const dir = hp.x >= x ? 1 : -1;
-            const body = h.img.body;
+      const enemySide = ownerSide === undefined || c.side !== ownerSide;
+      const noHarm = friendlySupport && !enemySide;
+      if (!noHarm) {
+        for (const b of c.blocks) {
+          if (!b.alive || b.removed) continue;
+          const body = b.img.body;
+          const bp = body.position;
+          const d = distToRect(x, y, { x: bp.x - CELL / 2, y: bp.y - CELL / 2, w: CELL, h: CELL });
+          if (d < R) {
+            const kd = clamp(1 - d / R, 0, 1);
+            const dmg = Math.round(baseDmg * clamp(1.2 - 0.8 * (d / R), 0.35, 1.2));
+            if (dmg > 0) {
+              this.damageBlock(b, dmg);
+              if (enemySide) dealt += dmg;
+            }
+            // 冲击波：把方块向外掀飞，靠近爆炸中心的更容易被炸散
+            const dx = bp.x - x, dy = bp.y - y;
+            const len = Math.hypot(dx, dy) || 1;
+            const power = (def.knock || 5) * kd;
             if (body.isSleeping) M.Sleeping.set(body, false);
             M.Body.setVelocity(body, {
-              x: body.velocity.x + dir * 11 * kd,
-              y: body.velocity.y - 8 * kd,
+              x: body.velocity.x + (dx / len) * power,
+              y: body.velocity.y + (dy / len) * power - power * 0.35,
             });
-            if (h.hp <= 0) this.killHero(h);
+          }
+        }
+        const ch = c.chassis;
+        if (ch && !ch.removed && ch.hp > 0) {
+          const d = distToRect(x, y, { x: ch.cx - ch.w / 2, y: ch.cy - ch.h / 2, w: ch.w, h: ch.h });
+          if (d < R) {
+            const dmg = Math.round(baseDmg * 0.8 * clamp(1.2 - 0.8 * (d / R), 0.35, 1.2));
+            if (dmg > 0) {
+              ch.hp = Math.max(0, ch.hp - dmg);
+              if (enemySide) dealt += dmg;
+              this.floater(ch.cx, ch.cy - 34, `-${dmg}`, '#ffd54f');
+              if (ch.hp <= 0) this.toDestroy.push({ kind: 'chassis', ref: ch });
+            }
+          }
+        }
+        for (const h of c.heroes) {
+          if (!h.alive || h.removed) continue;
+          const hp = h.img.body.position;
+          const d = Math.hypot(hp.x - x, hp.y - y);
+          if (d < R) {
+            const dmg = Math.round(baseDmg * 1.1 * clamp(1.2 - 0.8 * (d / R), 0.35, 1.2));
+            if (dmg > 0) {
+              h.hp = Math.max(0, h.hp - dmg);
+              if (enemySide) dealt += dmg;
+              this.floater(hp.x, hp.y - 30, `-${dmg}`, '#ff8a65');
+              const kd = Math.max(0.25, 1 - d / R);
+              const dir = hp.x >= x ? 1 : -1;
+              const body = h.img.body;
+              if (body.isSleeping) M.Sleeping.set(body, false);
+              M.Body.setVelocity(body, {
+                x: body.velocity.x + dir * 11 * kd,
+                y: body.velocity.y - 8 * kd,
+              });
+              if (h.hp <= 0) this.killHero(h);
+            }
           }
         }
       }
+      // 牧师圣光：治疗范围内己方英雄并修复己方建筑
+      if (ownerSide !== undefined && c.side === ownerSide && (def.heal || def.repair)) {
+        let healed = false;
+        if (def.heal) {
+          for (const h of c.heroes) {
+            if (!h.alive || h.removed) continue;
+            const hp = h.img.body.position;
+            if (Math.hypot(hp.x - x, hp.y - y) < R && h.hp < h.maxHp) {
+              const amt = Math.min(def.heal, h.maxHp - h.hp);
+              h.hp += amt;
+              this.floater(hp.x, hp.y - 30, `+${amt}`, '#8cff9e');
+              this.pHeal.explode(5, hp.x, hp.y);
+              healed = true;
+            }
+          }
+        }
+        if (def.repair) {
+          for (const b of c.blocks) {
+            if (!b.alive || b.removed || b.hp >= b.maxHp) continue;
+            const bp = b.img.body.position;
+            const d = distToRect(x, y, { x: bp.x - CELL / 2, y: bp.y - CELL / 2, w: CELL, h: CELL });
+            if (d < R) {
+              const amt = Math.min(def.repair, b.maxHp - b.hp);
+              b.hp += amt;
+              this.applyBlockTint(b);
+              healed = true;
+            }
+          }
+          const ch = c.chassis;
+          if (ch && !ch.removed && ch.hp > 0) {
+            const d = distToRect(x, y, { x: ch.cx - ch.w / 2, y: ch.cy - ch.h / 2, w: ch.w, h: ch.h });
+            if (d < R) {
+              const amt = Math.min(Math.round(def.repair * 0.6), ch.maxHp - ch.hp);
+              if (amt > 0) { ch.hp += amt; healed = true; }
+            }
+          }
+        }
+        if (healed) { this.pHeal.explode(14, x, y); sfxHeal(); }
+      }
+    }
+    if (state.stats && ownerSide !== undefined) {
+      state.stats.dmg[ownerSide] += dealt;
+      if (dealt > state.stats.bestHit) state.stats.bestHit = dealt;
     }
     this.wakeAll();
     state.uiDirty = true;
@@ -483,6 +590,7 @@ Object.assign(MainScene.prototype, {
   shatterBlock(b) {
     if (b.removed) return;
     b.removed = true;
+    if (state.stats) state.stats.destroyed[b.side]++;
     let tex = 'debris_stone';
     if (b.type === 'wood') tex = 'debris_wood';
     else if (b.type === 'roof') tex = b.side === 0 ? 'debris_roof_blue' : 'debris_roof_red';
@@ -533,11 +641,13 @@ Object.assign(MainScene.prototype, {
     });
     if (alive[0] && alive[1]) return false;
     state.winner = alive[0] ? 0 : alive[1] ? 1 : -1;
+    state.overReason = 'destroyed';
     state.phase = 'over';
     state.drag = null;
     state.previewPts = null;
     if (this.previewGfx) this.previewGfx.clear();
     if (this.aimLabel) this.aimLabel.setVisible(false);
+    hideTutorial();
     sfxWin();
     showOverUI();
     syncBattleUI();
@@ -622,7 +732,24 @@ Object.assign(MainScene.prototype, {
   drawAimOverlay() {
     if (!this.previewGfx) return;
     this.previewGfx.clear();
-    if (!state || state.phase !== 'aim' || !state.drag || !state.drag.active || !state.drag.moved) {
+    if (!state) return;
+    // 当前英雄指示环与箭头（瞄准阶段常驻）
+    if (state.phase === 'aim') {
+      const hero = getActiveHero();
+      if (hero && hero.img && hero.img.active) {
+        const hx = hero.img.x, hy = hero.img.y;
+        const col = state.turn === 0 ? 0x4fc3f7 : 0xff8a65;
+        const now = this.time.now;
+        const bob = Math.sin(now * 0.006) * 3;
+        this.previewGfx.lineStyle(2.5, col, 0.9);
+        this.previewGfx.strokeCircle(hx, hy + 2, 20 + Math.sin(now * 0.005) * 1.5);
+        this.previewGfx.fillStyle(col, 0.95);
+        this.previewGfx.fillTriangle(hx - 7, hy - 43 + bob, hx + 7, hy - 43 + bob, hx, hy - 54 + bob);
+        this.previewGfx.lineStyle(2, 0xffffff, 0.85);
+        this.previewGfx.strokeTriangle(hx - 7, hy - 43 + bob, hx + 7, hy - 43 + bob, hx, hy - 54 + bob);
+      }
+    }
+    if (state.phase !== 'aim' || !state.drag || !state.drag.active || !state.drag.moved) {
       if (this.aimLabel) this.aimLabel.setVisible(false);
       return;
     }
@@ -640,6 +767,20 @@ Object.assign(MainScene.prototype, {
         const col = k < 0.45 ? 0xfff59d : 0xffb74d;
         this.previewGfx.fillStyle(col, 0.95 - k * 0.35);
         this.previewGfx.fillCircle(pts[i].x, pts[i].y, r);
+      }
+      // 落点爆炸范围预览
+      if (state.aimHero) {
+        const end = pts[pts.length - 1];
+        let R = state.aimHero.def.radius;
+        if (state.buffs[state.turn].powerShots > 0) R *= 1.12;
+        this.previewGfx.lineStyle(2.5, 0x14202f, 0.3);
+        this.previewGfx.strokeCircle(end.x, end.y, R);
+        this.previewGfx.lineStyle(1.8, 0xffb74d, 0.9);
+        for (let ang = 0; ang < Math.PI * 2 - 0.01; ang += Math.PI / 16) {
+          this.previewGfx.beginPath();
+          this.previewGfx.arc(end.x, end.y, R, ang, ang + Math.PI / 32);
+          this.previewGfx.strokePath();
+        }
       }
     }
     const d = state.drag;
@@ -667,7 +808,8 @@ Object.assign(MainScene.prototype, {
     this.previewGfx.lineBetween(x + 7, y, x + 19, y);
     this.previewGfx.lineBetween(x, y - 19, x, y - 7);
     this.previewGfx.lineBetween(x, y + 7, x, y + 19);
-    this.aimLabel.setText(`${state.aimAngle}° · 力度 ${state.aimPower}`).setVisible(true);
+    const buffTxt = state.buffs[state.turn].powerShots > 0 ? ' · 强化×1.4' : '';
+    this.aimLabel.setText(`${state.aimAngle}° · 力度 ${state.aimPower}${buffTxt}`).setVisible(true);
     const tw = this.aimLabel.width, th = this.aimLabel.height;
     this.aimLabel.setPosition(clamp(x - tw / 2, 8, W - tw - 8), (y - 30 < 14 ? y + 26 : y - 26 - th + 10));
   },
@@ -744,6 +886,7 @@ Object.assign(MainScene.prototype, {
       this.buildGroundBodies(state.field);
     }
     this.processDestroyQueue();
+    this.updatePickups(time);
 
     // 炮弹：尾迹与出界清理
     for (let i = state.shots.length - 1; i >= 0; i--) {
@@ -758,6 +901,14 @@ Object.assign(MainScene.prototype, {
         this.pTrail.explode(1, s.body.position.x, s.body.position.y);
       }
       const p = s.body.position;
+      // 炮弹穿过空投补给：归开炮方所有
+      if (state.pickups && state.pickups.length) {
+        for (const pk of state.pickups.slice()) {
+          if (pk.taken) continue;
+          const py = pk.img ? pk.img.y : pk.y0;
+          if (Math.hypot(p.x - pk.x, p.y - py) < 30) this.collectPickup(pk, s.owner);
+        }
+      }
       if (p.x < -80 || p.x > W + 80 || p.y > H + 120 || s.age > 7) {
         this.destroyShot(s);
         state.shots.splice(i, 1);

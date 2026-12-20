@@ -78,6 +78,109 @@ class MainScene extends Phaser.Scene {
       angle: { min: 200, max: 340 }, gravityY: 660, rotate: { min: 0, max: 360 },
       scale: { min: 0.28, max: 0.62 }, alpha: { start: 1, end: 0.15 },
     }).setDepth(13);
+    this.pHeal = this.add.particles(0, 0, 'px_spark', {
+      emitting: false, lifespan: { min: 350, max: 700 }, speed: { min: 30, max: 130 },
+      angle: { min: 0, max: 360 }, gravityY: -140, scale: { start: 0.45, end: 0.05 },
+      alpha: { start: 0.95, end: 0 }, tint: [0x9dffb0, 0xffffff, 0xfff59d], blendMode: 'ADD',
+    }).setDepth(15);
+  }
+
+  // ---------- 空投补给 ----------
+  spawnPickup() {
+    if (!state || state.phase === 'over') return null;
+    if (!state.pickups) state.pickups = [];
+    const kind = PICKUP_IDS[Math.floor(Math.random() * PICKUP_IDS.length)];
+    const def = PICKUPS[kind];
+    const left = castleX(0) + CASTLE_W + 40;
+    const right = castleX(1) - 40;
+    const span = Math.max(30, right - left);
+    let x = left + Math.random() * span;
+    for (let tries = 0; tries < 6; tries++) {
+      let clash = false;
+      for (const p of state.pickups) if (Math.abs(p.x - x) < 64) { clash = true; break; }
+      if (!clash) break;
+      x = left + ((x - left + span * 0.37) % span);
+    }
+    let y = 150 + Math.random() * 140;
+    const maxY = terrainAt(x) - 84;
+    if (y > maxY) y = Math.max(90, maxY);
+    let col = 0xffffff;
+    try { col = parseInt(def.color.slice(1), 16); } catch (e) {}
+    const glow = this.add.image(x, y, 'px_glow').setDepth(10).setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(0).setScale(0.95).setTint(col);
+    const img = this.add.image(x, y, def.tex).setDepth(11).setScale(0.2);
+    const pickup = { kind, def, x, y0: y, img, glow, phase: Math.random() * 6.28, taken: false };
+    this.tweens.add({ targets: img, scale: 0.92, duration: 300, ease: 'Back.out' });
+    this.tweens.add({ targets: glow, alpha: 0.6, duration: 300 });
+    state.pickups.push(pickup);
+    return pickup;
+  }
+
+  updatePickups(time) {
+    if (!state || !state.pickups) return;
+    const t = time * 0.001;
+    for (const p of state.pickups) {
+      if (p.taken) continue;
+      const yy = p.y0 + Math.sin(t * 2.2 + p.phase) * 7;
+      p.img.setPosition(p.x, yy);
+      p.glow.setPosition(p.x, yy).setAlpha(0.42 + Math.sin(t * 3.4 + p.phase) * 0.16);
+    }
+  }
+
+  clearPickups() {
+    if (!state || !state.pickups) return;
+    for (const p of state.pickups) {
+      if (p.img) p.img.destroy();
+      if (p.glow) p.glow.destroy();
+    }
+    state.pickups = [];
+  }
+
+  collectPickup(pickup, side) {
+    if (!state || !pickup || pickup.taken) return;
+    pickup.taken = true;
+    const idx = state.pickups.indexOf(pickup);
+    if (idx >= 0) state.pickups.splice(idx, 1);
+    const px = pickup.x, py = pickup.img.y;
+    pickup.img.destroy();
+    pickup.glow.destroy();
+    const castle = state.castles[side];
+    sfxPickup();
+    this.pSpark.explode(10, px, py);
+    if (pickup.kind === 'ammo') {
+      const pool = castle.heroes.filter(h => h.alive && h.ammo < h.def.ammoMax);
+      if (pool.length) {
+        const h = pool[Math.floor(Math.random() * pool.length)];
+        h.ammo++;
+        this.floater(px, py - 18, `${h.def.name} 弹药 +1`, '#ffd54f');
+      } else if (castle.chassis && !castle.chassis.removed && castle.chassis.hp > 0) {
+        // 全员满弹时转为整备：底座 +20 生命
+        const amt = Math.min(20, castle.chassis.maxHp - castle.chassis.hp);
+        castle.chassis.hp += amt;
+        this.floater(px, py - 18, amt > 0 ? `弹药已满 · 底座 +${amt}` : '弹药已满', '#ffd54f');
+      }
+    } else if (pickup.kind === 'repair') {
+      let n = 0;
+      for (const b of castle.blocks) {
+        if (b.alive && !b.removed && b.hp < b.maxHp) {
+          b.hp = Math.min(b.maxHp, b.hp + 28);
+          this.applyBlockTint(b);
+          n++;
+        }
+      }
+      if (castle.chassis && !castle.chassis.removed && castle.chassis.hp > 0) {
+        castle.chassis.hp = Math.min(castle.chassis.maxHp, castle.chassis.hp + 30);
+        n++;
+      }
+      this.pHeal.explode(12, px, py);
+      this.floater(px, py - 18, `城堡修复 +${n}`, '#81c784');
+    } else if (pickup.kind === 'power') {
+      state.buffs[side].powerShots++;
+      this.floater(px, py - 18, '下一发强化 ×1.4', '#ff8a65');
+    }
+    if (state.stats) state.stats.pickups[side]++;
+    state.uiDirty = true;
+    syncBattleUI();
   }
 
   // 爆炸改变地形后：重绘前景层，并在下一帧重建地面刚体
@@ -195,6 +298,7 @@ class MainScene extends Phaser.Scene {
 
   clearBattleObjects() {
     if (state) {
+      this.clearPickups();
       for (const s of (state.shots || [])) this.destroyShot(s);
       state.shots = [];
       for (const c of (state.castles || [])) {
@@ -246,6 +350,12 @@ class MainScene extends Phaser.Scene {
       turn: 0,
       round: 1,
       shots: [],
+      pickups: [],
+      buffs: [{ powerShots: 0 }, { powerShots: 0 }],
+      stats: freshStats(),
+      overReason: null,
+      _pickupSpawned: false,
+      reducedMotion: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
       activeHeroIds: [null, null],
       aimHero: null,
       aimMuzzle: null,

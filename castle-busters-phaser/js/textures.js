@@ -442,7 +442,7 @@ function drawHeroTex(ctx, teamIdx, id) {
     rrFill(ctx, 18, -5, 22, 8, 3, '#9aa6ba', O, 2.5);
     rrFill(ctx, 36, -7, 7, 12, 3, '#6b768b', O, 2);
     ctx.restore();
-  } else {
+  } else if (id === 'lancer') {
     // 钻地手：紫尖帽 + 护目镜
     ctx.beginPath();
     ctx.moveTo(19, 22);
@@ -488,6 +488,78 @@ function drawHeroTex(ctx, teamIdx, id) {
       ctx.lineTo(38 + i * 5, 3);
       ctx.stroke();
     }
+    ctx.restore();
+  } else if (id === 'medic') {
+    // 牧师：白色兜帽 + 十字徽记 + 圣光法杖
+    ctx.beginPath();
+    ctx.arc(36, 27, 17, Math.PI * 0.95, Math.PI * 2.05);
+    ctx.closePath();
+    ctx.fillStyle = '#f4f7fb';
+    ctx.fill();
+    ctx.strokeStyle = O;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    rrFill(ctx, 19, 19, 34, 5, 2, team.colorHex, O, 2);
+    // 额前十字
+    rrFill(ctx, 33, 16, 6, 11, 2, '#ffd54f', O, 1.5);
+    rrFill(ctx, 30.5, 19, 11, 5, 2, '#ffd54f', O, 1.5);
+    // 白袍披肩
+    rrFill(ctx, 15, 42, 42, 11, 6, '#f4f7fb', O, 2.5);
+    rrFill(ctx, 20, 56, 32, 6, 3, team.colorHex, O, 2);
+    // 圣光法杖
+    ctx.save();
+    ctx.translate(56, 66);
+    ctx.rotate(0.18);
+    rrFill(ctx, -3, -34, 6, 42, 3, '#8a5a30', O, 2.5);
+    circleFill(ctx, 0, -38, 9, '#fff3c4', O, 2.5);
+    circleFill(ctx, 0, -38, 5, '#ffd54f');
+    ctx.restore();
+    // 肩侧小翅膀
+    ctx.beginPath();
+    ctx.moveTo(16, 46);
+    ctx.quadraticCurveTo(4, 38, 8, 56);
+    ctx.quadraticCurveTo(12, 54, 18, 52);
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = O;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  } else {
+    // 鼓手：红头带 + 战鼓 + 鼓槌
+    rrFill(ctx, 20, 18, 32, 7, 3, '#d94a3a', O, 2.5);
+    ctx.beginPath();
+    ctx.moveTo(52, 20);
+    ctx.lineTo(64, 24);
+    ctx.lineTo(54, 28);
+    ctx.closePath();
+    ctx.fillStyle = '#d94a3a';
+    ctx.fill();
+    ctx.strokeStyle = O;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // 战鼓（挂在身前）
+    ctx.save();
+    ctx.translate(36, 60);
+    rrFill(ctx, -18, -10, 36, 20, 5, team.colorHex, O, 3);
+    rrFill(ctx, -18, -12, 36, 5, 2.5, '#f2e3c4', O, 2);
+    ellFill(ctx, 0, 0, 11, 7, '#f2e3c4', O, 2);
+    ctx.strokeStyle = team.darkHex;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-9, 0); ctx.lineTo(9, 0);
+    ctx.moveTo(0, -6); ctx.lineTo(0, 6);
+    ctx.stroke();
+    // 鼓槌
+    ctx.strokeStyle = '#8a5a30';
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-14, -14); ctx.lineTo(-26, -28);
+    ctx.moveTo(14, -14); ctx.lineTo(26, -28);
+    ctx.stroke();
+    circleFill(ctx, -27, -29, 4, '#ffd54f', O, 2);
+    circleFill(ctx, 27, -29, 4, '#ffd54f', O, 2);
     ctx.restore();
   }
 }
@@ -694,6 +766,81 @@ function drawDrillShotTex(ctx, w, h) {
     ctx.moveTo(67 + i * 5, cy - 7 + i * 3);
     ctx.lineTo(72 + i * 5, cy + 3);
     ctx.stroke();
+  }
+}
+
+function drawHolyTex(ctx, w, h) {
+  const c = w / 2;
+  const g = ctx.createRadialGradient(c, c, 2, c, c, c);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.35, '#fff3a8');
+  g.addColorStop(0.7, '#ffcf4a');
+  g.addColorStop(1, 'rgba(255,190,60,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(c, c, c, 0, Math.PI * 2);
+  ctx.fill();
+  circleFill(ctx, c, c, 7, '#fffbe6', '#d99a1c', 2);
+  ctx.strokeStyle = '#d99a1c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(c, c - 10);
+  ctx.lineTo(c, c + 10);
+  ctx.moveTo(c - 10, c);
+  ctx.lineTo(c + 10, c);
+  ctx.stroke();
+  circleFill(ctx, c, c, 3, '#ffffff');
+}
+
+function drawPickupTex(ctx, kind) {
+  const c = 64;
+  const g = ctx.createRadialGradient(c, c, 8, c, c, 60);
+  if (kind === 'ammo') {
+    g.addColorStop(0, 'rgba(255,235,150,0.95)');
+    g.addColorStop(0.55, 'rgba(255,190,60,0.55)');
+    g.addColorStop(1, 'rgba(255,190,60,0)');
+  } else if (kind === 'repair') {
+    g.addColorStop(0, 'rgba(200,255,205,0.95)');
+    g.addColorStop(0.55, 'rgba(90,200,120,0.55)');
+    g.addColorStop(1, 'rgba(90,200,120,0)');
+  } else {
+    g.addColorStop(0, 'rgba(255,220,190,0.95)');
+    g.addColorStop(0.55, 'rgba(255,130,80,0.6)');
+    g.addColorStop(1, 'rgba(255,130,80,0)');
+  }
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(c, c, 60, 0, Math.PI * 2);
+  ctx.fill();
+  circleFill(ctx, c, c, 38, kind === 'ammo' ? '#ffd54f' : kind === 'repair' ? '#6fd07a' : '#ff8a65', '#2a1c10', 6);
+  circleFill(ctx, c, c, 31, 'rgba(255,255,255,0.18)');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (kind === 'ammo') {
+    ctx.save();
+    ctx.translate(c, c);
+    rrFill(ctx, -9, -4, 18, 24, 4, '#3a2a18', '#1a1108', 3);
+    ctx.beginPath();
+    ctx.moveTo(-9, -4);
+    ctx.quadraticCurveTo(0, -32, 9, -4);
+    ctx.closePath();
+    ctx.fillStyle = '#fff3c4';
+    ctx.fill();
+    ctx.strokeStyle = '#1a1108';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    rrFill(ctx, -9, 6, 18, 5, 1, '#c98a12', '#1a1108', 2);
+    ctx.restore();
+  } else if (kind === 'repair') {
+    rrFill(ctx, c - 7, c - 24, 14, 48, 4, '#ffffff', '#1a1108', 4);
+    rrFill(ctx, c - 24, c - 7, 48, 14, 4, '#ffffff', '#1a1108', 4);
+  } else {
+    ctx.font = 'bold 42px "Arial Black", Arial, sans-serif';
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#1a1108';
+    ctx.strokeText('×2', c, c + 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('×2', c, c + 2);
   }
 }
 
@@ -1442,6 +1589,10 @@ function createAllTextures(scene) {
   makeTex(scene, 'shot_pellet', 18, 18, ctx => drawBallTex(ctx, 18, '#f0e6d0', '#8a94a8', '#2c3342'), 0.5);
   makeTex(scene, 'shot_bomb', 36, 36, drawBombTex, 0.5);
   makeTex(scene, 'shot_drill', 48, 20, drawDrillShotTex, 0.5);
+  makeTex(scene, 'shot_holy', 26, 26, drawHolyTex, 0.5);
+  makeTex(scene, 'pickup_ammo', 64, 64, ctx => drawPickupTex(ctx, 'ammo'), 0.5);
+  makeTex(scene, 'pickup_repair', 64, 64, ctx => drawPickupTex(ctx, 'repair'), 0.5);
+  makeTex(scene, 'pickup_power', 64, 64, ctx => drawPickupTex(ctx, 'power'), 0.5);
 
   // 粒子
   makeTex(scene, 'px_spark', 32, 32, ctx => drawGlowTex(ctx, 32, 32, 255, 220, 130));

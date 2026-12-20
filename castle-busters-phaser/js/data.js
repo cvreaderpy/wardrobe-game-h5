@@ -19,6 +19,9 @@ const CFG = {
   settleTime: 0.95,     // 弹道结束后切回合的等待秒数
   impactThreshold: 4.2, // 碰撞速度超过该值开始造成坠落/砸伤
   impactDmg: 7.5,
+  maxRounds: 10,        // 每方最多 10 回合（共 20 回），打满按城堡完整度判胜
+  crewBonusPerHero: 0.04, // 每名存活英雄为己方全体伤害 +4%
+  pickupInterval: 2,    // 每 2 回合空投一个补给
 };
 const CELL = CFG.cell;
 const CASTLE_W = CFG.cols * CELL;
@@ -61,6 +64,18 @@ const HEROES = [
     dmg: 50, radius: 50, dig: 42, knock: 5.5, ammoMax: 1, startAmmo: 1,
     shots: 1, spread: 0, pierce: 1, shotTex: 'shot_drill', shotScale: 0.8, shotRadius: 10,
   },
+  {
+    id: 'medic', name: '牧师', weapon: '圣光弹',
+    desc: '支援：伤害 22 / 范围 64，爆炸治疗范围内友军 +26 生命，并修复友方方块 +30',
+    dmg: 22, radius: 64, dig: 18, knock: 3.5, heal: 26, repair: 30, ammoMax: 2, startAmmo: 2,
+    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_holy', shotScale: 0.85, shotRadius: 9,
+  },
+  {
+    id: 'drummer', name: '鼓手', weapon: '战鼓炮',
+    desc: '士气：伤害 36 / 范围 62 / 弹坑 36；只要鼓手存活，己方全体英雄伤害 +15%',
+    dmg: 36, radius: 62, dig: 36, knock: 5.5, auraDmg: 0.15, ammoMax: 3, startAmmo: 3,
+    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_ball', shotScale: 0.85, shotRadius: 9,
+  },
 ];
 const HERO_MAP = {};
 for (const h of HEROES) HERO_MAP[h.id] = h;
@@ -89,3 +104,10 @@ const THEMES = {
   crystal: { id: 'crystal', name: '水晶洞穴', desc: '发光水晶与萤火', weather: 'firefly' },
 };
 const THEME_IDS = Object.keys(THEMES);
+
+const PICKUPS = {
+  ammo: { id: 'ammo', name: '弹药补给', short: '弹', color: '#ffd54f', tex: 'pickup_ammo' },
+  repair: { id: 'repair', name: '维修补给', short: '修', color: '#81c784', tex: 'pickup_repair' },
+  power: { id: 'power', name: '强化补给', short: '×2', color: '#ff8a65', tex: 'pickup_power' },
+};
+const PICKUP_IDS = Object.keys(PICKUPS);

@@ -15,6 +15,8 @@ const UI = {
   p2Pct: document.getElementById('p2Pct'),
   p1Bar: document.getElementById('p1Bar'),
   p2Bar: document.getElementById('p2Bar'),
+  p1Ghost: document.getElementById('p1Ghost'),
+  p2Ghost: document.getElementById('p2Ghost'),
   roundInfo: document.getElementById('roundInfo'),
   turnInfo: document.getElementById('turnInfo'),
   buildPanel: document.getElementById('buildPanel'),
@@ -29,9 +31,15 @@ const UI = {
   btnBuildNext: document.getElementById('btnBuildNext'),
   battlePanel: document.getElementById('battlePanel'),
   turnTitle: document.getElementById('turnTitle'),
+  crewBonus: document.getElementById('crewBonus'),
   heroCards: document.getElementById('heroCards'),
+  btnBattleSound: document.getElementById('btnBattleSound'),
+  btnBattleMenu: document.getElementById('btnBattleMenu'),
+  tutHint: document.getElementById('tutHint'),
   overBar: document.getElementById('overBar'),
   overText: document.getElementById('overText'),
+  overStats: document.getElementById('overStats'),
+  menuSound: document.getElementById('menuSound'),
   btnRematch: document.getElementById('btnRematch'),
   btnRebuild: document.getElementById('btnRebuild'),
   menu: document.getElementById('menu'),
@@ -49,6 +57,35 @@ const THEME_OPTIONS = [{ id: 'random', name: '随机战场' }].concat(
   THEME_IDS.map(id => ({ id, name: THEMES[id].name }))
 );
 const setupSel = { mode: 'pvp', themeId: 'random' };
+
+// ---------- 本地存储（隐私模式/写满时静默降级） ----------
+const Store = {
+  get(key, def) {
+    try {
+      const raw = localStorage.getItem('cbp_' + key);
+      return raw == null ? def : JSON.parse(raw);
+    } catch (e) { return def; }
+  },
+  set(key, val) {
+    try { localStorage.setItem('cbp_' + key, JSON.stringify(val)); } catch (e) {}
+  },
+};
+
+function freshStats() {
+  return { shots: [0, 0], dmg: [0, 0], destroyed: [0, 0], pickups: [0, 0], bestHit: 0 };
+}
+
+// 阵容加成：每名存活英雄 +4%，鼓手光环额外 +15%
+function sideDamageMult(side) {
+  if (!state || !state.castles || !state.castles[side]) return 1;
+  const c = state.castles[side];
+  const alive = c.heroes.filter(h => h.alive).length;
+  let m = 1 + alive * CFG.crewBonusPerHero;
+  for (const h of c.heroes) {
+    if (h.alive && h.def.auraDmg) m += h.def.auraDmg;
+  }
+  return m;
+}
 
 // ---------- 小工具 ----------
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -91,6 +128,7 @@ function buildPalettes() {
     btn.addEventListener('click', () => {
       if (!state || state.screen !== 'build') return;
       state.build.selected = { kind: 'block', id };
+      sfxUiClick();
       updateBuildUI();
       sceneRef.refreshBuildGhost();
     });
@@ -104,6 +142,7 @@ function buildPalettes() {
   er.addEventListener('click', () => {
     if (!state || state.screen !== 'build') return;
     state.build.selected = { kind: 'erase' };
+    sfxUiClick();
     updateBuildUI();
     sceneRef.refreshBuildGhost();
   });
@@ -120,6 +159,7 @@ function buildPalettes() {
     btn.addEventListener('click', () => {
       if (!state || state.screen !== 'build') return;
       state.build.selected = { kind: 'hero', id: h.id };
+      sfxUiClick();
       updateBuildUI();
       sceneRef.refreshBuildGhost();
     });
@@ -180,10 +220,11 @@ function validateBuildCell(c, r) {
 
 function clickBuildCell(c, r) {
   if (!state || state.screen !== 'build') return;
-  if (!validateBuildCell(c, r)) return;
+  if (!validateBuildCell(c, r)) { sfxDenied(); return; }
   const B = state.build;
   const sel = B.selected;
   const key = c + ',' + r;
+  if (sel.kind === 'erase') sfxRemove(); else sfxPlace();
   if (sel.kind === 'erase') {
     const h = cellHeroAt(c, r);
     if (h) {
@@ -259,11 +300,14 @@ function renderHeroCards() {
     const active = state.activeHeroIds[state.turn] === h.id;
     const dis = !canAct || !h.alive || h.ammo <= 0;
     const status = h.alive ? `弹药 ${h.ammo}/${h.def.ammoMax}` : '阵亡';
+    const hpPct = Math.max(0, Math.round((h.hp / h.maxHp) * 100));
     const hpTxt = h.alive && h.hp < h.maxHp ? ` · 生命 ${h.hp}/${h.maxHp}` : '';
+    const pip = h.def.auraDmg ? '★ ' : (h.def.heal ? '✚ ' : '');
     html += `<button class="hcard${active ? ' active' : ''}${!h.alive ? ' dead' : ''}" data-hero="${h.id}" ${dis ? 'disabled' : ''}>
-      <div class="hname"><span>${h.def.name}</span><span class="ammo">${status}</span></div>
+      <div class="hname"><span>${pip}${h.def.name}</span><span class="ammo">${status}</span></div>
       <div class="hwpn">${h.def.weapon}${hpTxt}</div>
       <div class="hdesc">${h.def.desc}</div>
+      <div class="hhp"><i style="width:${hpPct}%"></i></div>
     </button>`;
   }
   UI.heroCards.innerHTML = html;
@@ -276,6 +320,7 @@ function renderHeroCards() {
       const hero = castle2.heroes.find(h => h.id === hid);
       if (!hero || !hero.alive || hero.ammo <= 0) return;
       state.activeHeroIds[state.turn] = hid;
+      sfxUiClick();
       updateAimFromHero();
       syncBattleUI();
     });
@@ -295,9 +340,18 @@ function syncBattleUI() {
   UI.p2Pct.textContent = Math.round(f1 * 100) + '%';
   UI.p1Bar.style.width = (f0 * 100) + '%';
   UI.p2Bar.style.width = (f1 * 100) + '%';
+  UI.p1Ghost.style.width = (f0 * 100) + '%';
+  UI.p2Ghost.style.width = (f1 * 100) + '%';
+  UI.team0.classList.toggle('low', f0 > 0 && f0 < 0.3);
+  UI.team1.classList.toggle('low', f1 > 0 && f1 < 0.3);
   UI.p1Name.textContent = TEAMS[0].name + '（玩家 1）';
   UI.p2Name.textContent = TEAMS[1].name + (state.config.mode === 'ai' ? '（AI）' : '（玩家 2）');
-  UI.roundInfo.textContent = `第 ${state.round} 回合`;
+  UI.roundInfo.textContent = `第 ${state.round}/${CFG.maxRounds} 回合`;
+  if (UI.crewBonus) {
+    const m0 = Math.round((sideDamageMult(0) - 1) * 100);
+    const m1 = Math.round((sideDamageMult(1) - 1) * 100);
+    UI.crewBonus.textContent = `阵容加成 蓝 +${m0}% · 红 +${m1}%`;
+  }
   const ai = state.config.mode === 'ai' && state.turn === 1;
   UI.turnInfo.textContent = state.phase === 'over' ? '结束' : `${TEAMS[state.turn].name}${ai ? '（AI）' : ''}回合`;
   UI.team0.classList.toggle('active', state.phase !== 'over' && state.turn === 0);
@@ -313,7 +367,13 @@ function showOverUI() {
     const isAIWin = w === 1 && state.config.mode === 'ai';
     text = isAIWin ? 'AI 获胜！' : `${TEAMS[w].name}（玩家 ${w + 1}）获胜！`;
   }
+  if (state.overReason === 'rounds') text = `回合耗尽！${text}`;
   UI.overText.textContent = text;
+  if (UI.overStats) {
+    const st = state.stats || freshStats();
+    const line = (i) => `${TEAMS[i].name}：出炮 ${st.shots[i]} 次 · 摧毁方块 ${st.destroyed[i]} 块 · 造成伤害 ${Math.round(st.dmg[i])} · 拾取补给 ${st.pickups[i]}`;
+    UI.overStats.innerHTML = line(0) + '<br>' + line(1) + (st.bestHit > 0 ? `<br>最高单发伤害：${Math.round(st.bestHit)}` : '');
+  }
   UI.overBar.style.display = '';
 }
 
@@ -326,6 +386,7 @@ function renderChips(container, options, selKey) {
     btn.textContent = opt.name;
     btn.addEventListener('click', () => {
       setupSel[selKey] = opt.id;
+      sfxUiClick();
       refreshMenuUI();
     });
     container.appendChild(btn);
@@ -355,27 +416,47 @@ function hideMenu() {
 
 // ---------- 按钮事件 ----------
 let uiInited = false;
+function showTutorial() {
+  if (UI.tutHint) UI.tutHint.classList.add('show');
+}
+function hideTutorial() {
+  if (UI.tutHint) UI.tutHint.classList.remove('show');
+}
+
+function syncSoundButtons() {
+  const label = `音效：${soundOn ? '开' : '关'}`;
+  for (const b of [UI.btnSound, UI.btnBattleSound, UI.menuSound]) {
+    if (b) b.textContent = label;
+  }
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  Store.set('sound', soundOn);
+  syncSoundButtons();
+  if (soundOn) playTone(660, 0.12, 'triangle', 0.15);
+}
+
 function initUI() {
   if (uiInited) return;
   uiInited = true;
+  soundOn = Store.get('sound', true) !== false;
+  syncSoundButtons();
   buildPalettes();
   refreshMenuUI();
 
-  UI.startBtn.addEventListener('click', () => {
-    hideMenu();
-    sceneRef.startSession({ mode: setupSel.mode, themeId: setupSel.themeId });
-  });
-  UI.btnMenu.addEventListener('click', showMenu);
-  UI.btnSound.addEventListener('click', () => {
-    soundOn = !soundOn;
-    UI.btnSound.textContent = `音效：${soundOn ? '开' : '关'}`;
-    if (soundOn) playTone(660, 0.12, 'triangle', 0.15);
-  });
+  UI.startBtn.addEventListener('click', () => { sfxUiClick(); hideMenu(); sceneRef.startSession({ mode: setupSel.mode, themeId: setupSel.themeId }); });
+  UI.btnMenu.addEventListener('click', () => { sfxUiClick(); showMenu(); });
+  UI.btnBattleMenu.addEventListener('click', () => { sfxUiClick(); showMenu(); });
+  UI.btnSound.addEventListener('click', toggleSound);
+  UI.btnBattleSound.addEventListener('click', toggleSound);
+  if (UI.menuSound) UI.menuSound.addEventListener('click', toggleSound);
   window.addEventListener('pointerdown', () => { ensureAudio(); }, { passive: true });
-  UI.btnBuildNext.addEventListener('click', finishBuild);
+  UI.btnBuildNext.addEventListener('click', () => { sfxUiClick(); finishBuild(); });
 
   UI.btnAuto.addEventListener('click', () => {
     if (!state || state.screen !== 'build') return;
+    sfxUiClick();
     const data = defaultBuildData();
     state.build.layout = data.layout;
     state.build.heroes = data.heroes;
@@ -386,6 +467,7 @@ function initUI() {
 
   UI.btnClear.addEventListener('click', () => {
     if (!state || state.screen !== 'build') return;
+    sfxUiClick();
     state.build.layout.clear();
     state.build.heroes = [];
     sceneRef.renderBuildPreview();
@@ -395,10 +477,12 @@ function initUI() {
 
   UI.btnRematch.addEventListener('click', () => {
     if (!state.p1Data || !state.p2Data) return;
+    sfxUiClick();
     sceneRef.startBattle(state.p1Data, state.p2Data);
   });
 
   UI.btnRebuild.addEventListener('click', () => {
+    sfxUiClick();
     sceneRef.startBuild(0, null);
   });
 }
