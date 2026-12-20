@@ -1326,7 +1326,7 @@ function drawTerrainLayer(ctx, field, themeId) {
   ctx.lineTo(W, H);
   ctx.closePath();
   ctx.clip();
-  const g = ctx.createLinearGradient(0, 340, 0, H);
+  const g = ctx.createLinearGradient(0, 250, 0, H);
   g.addColorStop(0, P.soilTop);
   g.addColorStop(0.32, P.soilMid);
   g.addColorStop(1, P.soilDeep);
@@ -1567,32 +1567,33 @@ const BG_PALETTES = {
 
 // ---------- 注册全部纹理 ----------
 function createAllTextures(scene) {
-  // 方块（36x36，按 2 倍坐标系绘制后缩小）
-  makeTex(scene, 'block_stone', 36, 36, drawStoneTex, 0.5);
-  makeTex(scene, 'block_wood', 36, 36, drawWoodTex, 0.5);
-  makeTex(scene, 'block_roof_blue', 36, 36, ctx => drawRoofTex(ctx, { light: '#8fd4ff', main: '#3f9ad6', dark: '#17507a' }), 0.5);
-  makeTex(scene, 'block_roof_red', 36, 36, ctx => drawRoofTex(ctx, { light: '#ffb3a7', main: '#d9534f', dark: '#7e1f1b' }), 0.5);
+  // 城堡方块（逻辑 24×24，绘制空间 72×72）
+  const S3 = 1 / 3;
+  makeTex(scene, 'block_stone', 24, 24, drawStoneTex, S3);
+  makeTex(scene, 'block_wood', 24, 24, drawWoodTex, S3);
+  makeTex(scene, 'block_roof_blue', 24, 24, ctx => drawRoofTex(ctx, { light: '#8fd4ff', main: '#3f9ad6', dark: '#17507a' }), S3);
+  makeTex(scene, 'block_roof_red', 24, 24, ctx => drawRoofTex(ctx, { light: '#ffb3a7', main: '#d9534f', dark: '#7e1f1b' }), S3);
 
-  // 英雄（两队 × 4，36x46）
+  // 英雄（两队 × 6，逻辑 24×31，绘制空间 72×92）
   for (let t = 0; t < 2; t++) {
     for (const h of HEROES) {
-      makeTex(scene, `hero_${t}_${h.id}`, 36, 46, ctx => drawHeroTex(ctx, t, h.id), 0.5);
+      makeTex(scene, `hero_${t}_${h.id}`, 24, 31, ctx => drawHeroTex(ctx, t, h.id), S3);
     }
   }
 
-  // 底座（280x52）
-  makeTex(scene, 'chassis_blue', 280, 52, ctx => drawChassisTex(ctx, 0), 0.5);
-  makeTex(scene, 'chassis_red', 280, 52, ctx => drawChassisTex(ctx, 1), 0.5);
+  // 底座（逻辑 188×35，绘制空间 560×104）
+  makeTex(scene, 'chassis_blue', 188, 35, ctx => drawChassisTex(ctx, 0), 188 / 560);
+  makeTex(scene, 'chassis_red', 188, 35, ctx => drawChassisTex(ctx, 1), 188 / 560);
 
-  // 炮弹（按 2 倍坐标系绘制后缩小）
-  makeTex(scene, 'shot_ball', 28, 28, ctx => drawBallTex(ctx, 28, '#dfe6f2', '#5c667a', '#1c202b'), 0.5);
-  makeTex(scene, 'shot_pellet', 18, 18, ctx => drawBallTex(ctx, 18, '#f0e6d0', '#8a94a8', '#2c3342'), 0.5);
-  makeTex(scene, 'shot_bomb', 36, 36, drawBombTex, 0.5);
-  makeTex(scene, 'shot_drill', 48, 20, drawDrillShotTex, 0.5);
-  makeTex(scene, 'shot_holy', 26, 26, drawHolyTex, 0.5);
-  makeTex(scene, 'pickup_ammo', 64, 64, ctx => drawPickupTex(ctx, 'ammo'), 0.5);
-  makeTex(scene, 'pickup_repair', 64, 64, ctx => drawPickupTex(ctx, 'repair'), 0.5);
-  makeTex(scene, 'pickup_power', 64, 64, ctx => drawPickupTex(ctx, 'power'), 0.5);
+  // 炮弹（按原绘制空间等比缩小）
+  makeTex(scene, 'shot_ball', 19, 19, ctx => drawBallTex(ctx, 28, '#dfe6f2', '#5c667a', '#1c202b'), 19 / 56);
+  makeTex(scene, 'shot_pellet', 12, 12, ctx => drawBallTex(ctx, 18, '#f0e6d0', '#8a94a8', '#2c3342'), 12 / 36);
+  makeTex(scene, 'shot_bomb', 24, 24, drawBombTex, 24 / 72);
+  makeTex(scene, 'shot_drill', 32, 13, drawDrillShotTex, 32 / 96);
+  makeTex(scene, 'shot_holy', 18, 18, drawHolyTex, 18 / 52);
+  makeTex(scene, 'pickup_ammo', 46, 46, ctx => drawPickupTex(ctx, 'ammo'), 46 / 128);
+  makeTex(scene, 'pickup_repair', 46, 46, ctx => drawPickupTex(ctx, 'repair'), 46 / 128);
+  makeTex(scene, 'pickup_power', 46, 46, ctx => drawPickupTex(ctx, 'power'), 46 / 128);
 
   // 粒子
   makeTex(scene, 'px_spark', 32, 32, ctx => drawGlowTex(ctx, 32, 32, 255, 220, 130));
@@ -1601,10 +1602,10 @@ function createAllTextures(scene) {
   makeTex(scene, 'px_ring', 256, 256, drawRingTex);
   makeTex(scene, 'px_star', 40, 40, drawStarTex);
   makeTex(scene, 'px_dot', 14, 14, ctx => circleFill(ctx, 7, 7, 5, 'rgba(255,255,255,0.95)'));
-  makeTex(scene, 'debris_stone', 26, 26, ctx => drawDebrisTex(ctx, 'stone'));
-  makeTex(scene, 'debris_wood', 26, 26, ctx => drawDebrisTex(ctx, 'wood'));
-  makeTex(scene, 'debris_roof_blue', 26, 26, ctx => drawDebrisTex(ctx, 'roof_blue'));
-  makeTex(scene, 'debris_roof_red', 26, 26, ctx => drawDebrisTex(ctx, 'roof_red'));
+  makeTex(scene, 'debris_stone', 17, 17, ctx => drawDebrisTex(ctx, 'stone'), 17 / 26);
+  makeTex(scene, 'debris_wood', 17, 17, ctx => drawDebrisTex(ctx, 'wood'), 17 / 26);
+  makeTex(scene, 'debris_roof_blue', 17, 17, ctx => drawDebrisTex(ctx, 'roof_blue'), 17 / 26);
+  makeTex(scene, 'debris_roof_red', 17, 17, ctx => drawDebrisTex(ctx, 'roof_red'), 17 / 26);
 
   // 背景与地形层按每局主题/变体/地形剖面在 applyField 中按需生成
 }

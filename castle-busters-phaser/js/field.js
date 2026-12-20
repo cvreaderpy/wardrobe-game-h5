@@ -15,24 +15,25 @@ function generateField(themeId) {
   const rnd = Math.random;
   const tmpl = FIELD_TEMPLATE_IDS[Math.floor(rnd() * FIELD_TEMPLATE_IDS.length)];
   let baseL, baseR, dip;
-  if (tmpl === 'twin') { baseL = 440 + rnd() * 18; baseR = 440 + rnd() * 18; dip = 22 + rnd() * 20; }
-  else if (tmpl === 'left_high') { baseL = 414 + rnd() * 16; baseR = 462 + rnd() * 10; dip = 6 + rnd() * 16; }
-  else if (tmpl === 'right_high') { baseL = 462 + rnd() * 10; baseR = 414 + rnd() * 16; dip = 6 + rnd() * 16; }
-  else if (tmpl === 'mid_peak') { baseL = 456 + rnd() * 12; baseR = 456 + rnd() * 12; dip = -(48 + rnd() * 38); }
-  else if (tmpl === 'valley') { baseL = 430 + rnd() * 16; baseR = 430 + rnd() * 16; dip = 28 + rnd() * 22; }
-  else { baseL = 428 + rnd() * 30; baseR = 428 + rnd() * 30; dip = -16 + rnd() * 30; }
+  // 地形大幅起伏：高台、深谷、中央山丘，城堡放在两侧山头上
+  if (tmpl === 'twin') { baseL = 368 + rnd() * 44; baseR = 368 + rnd() * 44; dip = 38 + rnd() * 28; }
+  else if (tmpl === 'left_high') { baseL = 344 + rnd() * 40; baseR = 424 + rnd() * 30; dip = 4 + rnd() * 18; }
+  else if (tmpl === 'right_high') { baseL = 424 + rnd() * 30; baseR = 344 + rnd() * 40; dip = 4 + rnd() * 18; }
+  else if (tmpl === 'mid_peak') { baseL = 404 + rnd() * 36; baseR = 404 + rnd() * 36; dip = -(72 + rnd() * 44); }
+  else if (tmpl === 'valley') { baseL = 372 + rnd() * 40; baseR = 372 + rnd() * 40; dip = 52 + rnd() * 36; }
+  else { baseL = 356 + rnd() * 84; baseR = 356 + rnd() * 84; dip = -26 + rnd() * 54; }
   baseL = Math.round(baseL);
   baseR = Math.round(baseR);
   dip = Math.round(dip);
 
-  // 城堡水平站位也随机变化
-  const cxL = 60 + Math.round(rnd() * 46);
-  const cxR = W - 60 - CASTLE_W - Math.round(rnd() * 46);
-  const L0 = cxL - 30, L1 = cxL + CASTLE_W + 30;
-  const R0 = cxR - 30, R1 = cxR + CASTLE_W + 30;
-  const S = 64;
-  const edgeL = Math.round(baseL + 10 + rnd() * 16);
-  const edgeR = Math.round(baseR + 10 + rnd() * 16);
+  // 小城堡靠两侧，中间留出大片可玩地形
+  const cxL = 44 + Math.round(rnd() * 36);
+  const cxR = W - 44 - CASTLE_W - Math.round(rnd() * 36);
+  const L0 = cxL - 24, L1 = cxL + CASTLE_W + 24;
+  const R0 = cxR - 24, R1 = cxR + CASTLE_W + 24;
+  const S = 56;
+  const edgeL = Math.round(baseL + 8 + rnd() * 16);
+  const edgeR = Math.round(baseR + 8 + rnd() * 16);
 
   const ys = new Float32Array(W + 1);
   const smooth = t => t * t * (3 - 2 * t);
@@ -49,7 +50,7 @@ function generateField(themeId) {
     else if (x <= R1) y = baseR;
     else if (x <= R1 + S) { const t = smooth((x - R1) / S); y = baseR + (edgeR - baseR) * t; }
     else y = edgeR;
-    ys[x] = Math.round(clamp(y, 370, 508));
+    ys[x] = Math.round(clamp(y, 282, 512));
   }
 
   const originY = [
@@ -77,7 +78,7 @@ function carveTerrain(cx, cy, R) {
   const x1 = Math.min(W, Math.ceil(cx + R));
   const guard = [];
   for (let s = 0; s < 2; s++) {
-    guard.push({ x0: f.castleX[s] - 18, x1: f.castleX[s] + CASTLE_W + 18, baseY: f.baseY[s] });
+    guard.push({ x0: f.castleX[s] - 14, x1: f.castleX[s] + CASTLE_W + 14, baseY: f.baseY[s] });
   }
   for (let x = x0; x <= x1; x++) {
     const dx = x - cx;
@@ -101,7 +102,7 @@ function carveTerrain(cx, cy, R) {
       if (avg > f.ys[x]) {
         let blocked = false;
         for (const g of guard) {
-          if (x >= g.x0 - 6 && x <= g.x1 + 6 && avg > g.baseY) { blocked = true; break; }
+          if (x >= g.x0 - 4 && x <= g.x1 + 4 && avg > g.baseY) { blocked = true; break; }
         }
         if (!blocked) f.ys[x] = Math.round(avg);
       }
@@ -114,8 +115,8 @@ function carveTerrain(cx, cy, R) {
 function inOwnCastleZone(side, x, y) {
   const f = state && state.field;
   if (!f) return false;
-  const x0 = f.castleX[side] - 16, x1 = f.castleX[side] + CASTLE_W + 16;
-  const y0 = f.originY[side] - 16, y1 = f.baseY[side] + 22;
+  const x0 = f.castleX[side] - 14, x1 = f.castleX[side] + CASTLE_W + 14;
+  const y0 = f.originY[side] - 14, y1 = f.baseY[side] + 16;
   return x >= x0 && x <= x1 && y >= y0 && y <= y1;
 }
 

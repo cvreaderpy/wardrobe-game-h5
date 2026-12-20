@@ -22,7 +22,7 @@ function updateAimFromHero() {
   state.aimFacing = dir;
   state.aimAngle = 45;
   state.aimPower = 65;
-  state.aimMuzzle = { x: hero.img.x + dir * 10, y: hero.img.y - 14 };
+  state.aimMuzzle = { x: hero.img.x + dir * 8, y: hero.img.y - 10 };
 }
 
 function canHumanAct() {
@@ -99,6 +99,7 @@ Object.assign(MainScene.prototype, {
   startBattle(p1Data, p2Data) {
     this.clearBuildSprites();
     this.clearBattleObjects();
+    this.resetBattleCamera();
     state.p1Data = {
       layout: new Map(p1Data.layout),
       heroes: p1Data.heroes.map(h => ({ id: h.id, c: h.c, r: h.r })),
@@ -148,7 +149,7 @@ Object.assign(MainScene.prototype, {
       const y = originY + r * CELL + CELL / 2;
       const density = type === 'stone' ? 1.1 : type === 'wood' ? 0.55 : 0.5;
       const img = this.matter.add.image(x, y, this.blockTexture(type, side), null, {
-        shape: { type: 'rectangle', width: CELL - 1, height: CELL - 1 },
+        shape: { type: 'rectangle', width: CELL - 1, height: CELL },
         friction: 0.85, frictionStatic: 1, restitution: 0.02, density, frictionAir: 0.01,
         label: 'block',
       });
@@ -172,7 +173,7 @@ Object.assign(MainScene.prototype, {
     const chBody = this.matter.add.rectangle(chCx, chCy, chW, chH, {
       isStatic: true, friction: 1, label: 'chassis',
     });
-    const chImg = this.add.image(chCx, originY + CFG.rows * CELL - 4,
+    const chImg = this.add.image(chCx, originY + CFG.rows * CELL - 3,
       side === 0 ? 'chassis_blue' : 'chassis_red').setOrigin(0.5, 0).setDepth(4);
     const chassis = {
       side, hp: CFG.chassisHp, maxHp: CFG.chassisHp,
@@ -188,9 +189,9 @@ Object.assign(MainScene.prototype, {
       const def = HERO_MAP[hp.id];
       if (!def) continue;
       const x = originX + hp.c * CELL + CELL / 2;
-      const y = originY + hp.r * CELL + CELL - 15;
+      const y = originY + hp.r * CELL + CELL - 10;
       const img = this.matter.add.image(x, y, `hero_${side}_${hp.id}`, null, {
-        shape: { type: 'rectangle', width: 20, height: 30 },
+        shape: { type: 'rectangle', width: 14, height: 20 },
         friction: 0.9, frictionStatic: 1, restitution: 0.05, density: 0.75, frictionAir: 0.01,
         label: 'hero',
       });
@@ -454,8 +455,8 @@ Object.assign(MainScene.prototype, {
               const body = h.img.body;
               if (body.isSleeping) M.Sleeping.set(body, false);
               M.Body.setVelocity(body, {
-                x: body.velocity.x + dir * 11 * kd,
-                y: body.velocity.y - 8 * kd,
+                x: body.velocity.x + dir * 8 * kd,
+                y: body.velocity.y - 6 * kd,
               });
               if (h.hp <= 0) this.killHero(h);
             }
@@ -624,7 +625,7 @@ Object.assign(MainScene.prototype, {
   floater(x, y, text, color) {
     const t = this.add.text(x, y, text, {
       fontFamily: '"PingFang SC","Microsoft YaHei",sans-serif',
-      fontSize: '20px', fontStyle: 'bold', color, stroke: '#0a0e16', strokeThickness: 4,
+      fontSize: '17px', fontStyle: 'bold', color, stroke: '#0a0e16', strokeThickness: 3.5,
     }).setOrigin(0.5).setDepth(21);
     this.tweens.add({
       targets: t, y: y - 30, alpha: 0, duration: 950, ease: 'Cubic.out',
@@ -678,7 +679,7 @@ Object.assign(MainScene.prototype, {
         if (!h.alive || h.removed) continue;
         if (h.side === owner && inOwnCastleZone(owner, x, y)) continue;
         const hp = h.img.body.position;
-        if (Math.abs(x - hp.x) <= 11 && Math.abs(y - hp.y) <= 16) return { kind: 'hero', ref: h };
+        if (Math.abs(x - hp.x) <= 8 && Math.abs(y - hp.y) <= 11) return { kind: 'hero', ref: h };
       }
     }
     return null;
@@ -691,7 +692,7 @@ Object.assign(MainScene.prototype, {
     const dx = px - hx;
     if (dx > 6) state.aimFacing = 1;
     else if (dx < -6) state.aimFacing = -1;
-    state.aimMuzzle = { x: hx + state.aimFacing * 10, y: hy - 14 };
+    state.aimMuzzle = { x: hx + state.aimFacing * 8, y: hy - 10 };
     const mdx = px - state.aimMuzzle.x;
     const mdy = py - state.aimMuzzle.y;
     const fx = Math.max(1, mdx * state.aimFacing);
@@ -742,11 +743,11 @@ Object.assign(MainScene.prototype, {
         const now = this.time.now;
         const bob = Math.sin(now * 0.006) * 3;
         this.previewGfx.lineStyle(2.5, col, 0.9);
-        this.previewGfx.strokeCircle(hx, hy + 2, 20 + Math.sin(now * 0.005) * 1.5);
+        this.previewGfx.strokeCircle(hx, hy + 1, 15 + Math.sin(now * 0.005) * 1.2);
         this.previewGfx.fillStyle(col, 0.95);
-        this.previewGfx.fillTriangle(hx - 7, hy - 43 + bob, hx + 7, hy - 43 + bob, hx, hy - 54 + bob);
+        this.previewGfx.fillTriangle(hx - 5, hy - 31 + bob, hx + 5, hy - 31 + bob, hx, hy - 40 + bob);
         this.previewGfx.lineStyle(2, 0xffffff, 0.85);
-        this.previewGfx.strokeTriangle(hx - 7, hy - 43 + bob, hx + 7, hy - 43 + bob, hx, hy - 54 + bob);
+        this.previewGfx.strokeTriangle(hx - 5, hy - 31 + bob, hx + 5, hy - 31 + bob, hx, hy - 40 + bob);
       }
     }
     if (state.phase !== 'aim' || !state.drag || !state.drag.active || !state.drag.moved) {
@@ -825,7 +826,7 @@ Object.assign(MainScene.prototype, {
     state.aimHero = hero;
     state.aimFacing = -1;
     const def = hero.def;
-    const muzzle = { x: hero.img.x - 10, y: hero.img.y - 14 };
+    const muzzle = { x: hero.img.x - 8, y: hero.img.y - 10 };
     const enemy = state.castles[0];
     const aliveHeroes = enemy.heroes.filter(h => h.alive);
     let tx, ty;
@@ -836,8 +837,8 @@ Object.assign(MainScene.prototype, {
       tx = enemy.chassis.cx; ty = enemy.chassis.cy;
     }
     let best = { score: Infinity, angle: 45, power: 65 };
-    for (let a = 15; a <= 80; a += 5) {
-      for (let pw = 25; pw <= 100; pw += 5) {
+    for (let a = 12; a <= 84; a += 4) {
+      for (let pw = 20; pw <= 100; pw += 4) {
         const res = this.aiSim(muzzle, -1, a, pw, def);
         let score = Math.hypot(res.x - tx, res.y - ty);
         if (res.hit === 'chassis' && !aliveHeroes.length) score -= 30;
@@ -906,7 +907,7 @@ Object.assign(MainScene.prototype, {
         for (const pk of state.pickups.slice()) {
           if (pk.taken) continue;
           const py = pk.img ? pk.img.y : pk.y0;
-          if (Math.hypot(p.x - pk.x, p.y - py) < 30) this.collectPickup(pk, s.owner);
+          if (Math.hypot(p.x - pk.x, p.y - py) < 24) this.collectPickup(pk, s.owner);
         }
       }
       if (p.x < -80 || p.x > W + 80 || p.y > H + 120 || s.age > 7) {

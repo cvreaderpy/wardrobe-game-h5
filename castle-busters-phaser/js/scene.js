@@ -91,19 +91,19 @@ class MainScene extends Phaser.Scene {
     if (!state.pickups) state.pickups = [];
     const kind = PICKUP_IDS[Math.floor(Math.random() * PICKUP_IDS.length)];
     const def = PICKUPS[kind];
-    const left = castleX(0) + CASTLE_W + 40;
-    const right = castleX(1) - 40;
+    const left = castleX(0) + CASTLE_W + 34;
+    const right = castleX(1) - 34;
     const span = Math.max(30, right - left);
     let x = left + Math.random() * span;
     for (let tries = 0; tries < 6; tries++) {
       let clash = false;
-      for (const p of state.pickups) if (Math.abs(p.x - x) < 64) { clash = true; break; }
+      for (const p of state.pickups) if (Math.abs(p.x - x) < 52) { clash = true; break; }
       if (!clash) break;
       x = left + ((x - left + span * 0.37) % span);
     }
-    let y = 150 + Math.random() * 140;
-    const maxY = terrainAt(x) - 84;
-    if (y > maxY) y = Math.max(90, maxY);
+    let y = 120 + Math.random() * 150;
+    const maxY = terrainAt(x) - 66;
+    if (y > maxY) y = Math.max(70, maxY);
     let col = 0xffffff;
     try { col = parseInt(def.color.slice(1), 16); } catch (e) {}
     const glow = this.add.image(x, y, 'px_glow').setDepth(10).setBlendMode(Phaser.BlendModes.ADD)
@@ -155,7 +155,7 @@ class MainScene extends Phaser.Scene {
         this.floater(px, py - 18, `${h.def.name} 弹药 +1`, '#ffd54f');
       } else if (castle.chassis && !castle.chassis.removed && castle.chassis.hp > 0) {
         // 全员满弹时转为整备：底座 +20 生命
-        const amt = Math.min(20, castle.chassis.maxHp - castle.chassis.hp);
+        const amt = Math.min(16, castle.chassis.maxHp - castle.chassis.hp);
         castle.chassis.hp += amt;
         this.floater(px, py - 18, amt > 0 ? `弹药已满 · 底座 +${amt}` : '弹药已满', '#ffd54f');
       }
@@ -163,13 +163,13 @@ class MainScene extends Phaser.Scene {
       let n = 0;
       for (const b of castle.blocks) {
         if (b.alive && !b.removed && b.hp < b.maxHp) {
-          b.hp = Math.min(b.maxHp, b.hp + 28);
+          b.hp = Math.min(b.maxHp, b.hp + 18);
           this.applyBlockTint(b);
           n++;
         }
       }
       if (castle.chassis && !castle.chassis.removed && castle.chassis.hp > 0) {
-        castle.chassis.hp = Math.min(castle.chassis.maxHp, castle.chassis.hp + 30);
+        castle.chassis.hp = Math.min(castle.chassis.maxHp, castle.chassis.hp + 20);
         n++;
       }
       this.pHeal.explode(12, px, py);
@@ -399,12 +399,32 @@ class MainScene extends Phaser.Scene {
     setBuildHint(`地形：${state.field.name} · 选择下方方块/英雄，点击网格放置；再点已有的方块可覆盖；橡皮擦可删除`);
     this.renderBuildPreview();
     updateBuildUI();
+    this.frameBuildCamera(side);
     this.showBanner(`${TEAMS[side].name} · 建造城堡`);
+  }
+
+  // 建造模式：镜头拉近到己方城堡，格子更大更好点
+  frameBuildCamera(side) {
+    const cam = this.cameras.main;
+    const zoom = 1.8;
+    this.tweens.killTweensOf(cam);
+    cam.setZoom(zoom);
+    const cx = castleX(side) + CASTLE_W / 2;
+    const cy = originYOf(side) + CFG.rows * CELL / 2;
+    const halfW = W / (2 * zoom), halfH = H / (2 * zoom);
+    cam.centerOn(clamp(cx, halfW, W - halfW), clamp(cy, halfH, H - halfH));
+  }
+
+  resetBattleCamera() {
+    const cam = this.cameras.main;
+    this.tweens.killTweensOf(cam);
+    cam.setZoom(1);
+    cam.centerOn(W / 2, H / 2);
   }
 
   addStaticCastleImages(side, data, arr) {
     const originX = castleX(side), oy = originYOf(side);
-    const chImg = this.add.image(originX + CASTLE_W / 2, oy + CFG.rows * CELL - 4,
+    const chImg = this.add.image(originX + CASTLE_W / 2, oy + CFG.rows * CELL - 3,
       side === 0 ? 'chassis_blue' : 'chassis_red').setOrigin(0.5, 0).setDepth(4).setAlpha(0.92);
     arr.push(chImg);
     for (const [key, type] of data.layout) {
@@ -415,7 +435,7 @@ class MainScene extends Phaser.Scene {
       arr.push(img);
     }
     for (const hp of data.heroes) {
-      const img = this.add.image(originX + hp.c * CELL + CELL / 2, oy + (hp.r + 1) * CELL - 2,
+      const img = this.add.image(originX + hp.c * CELL + CELL / 2, oy + (hp.r + 1) * CELL - 1,
         `hero_${side}_${hp.id}`).setOrigin(0.5, 1).setDepth(7);
       arr.push(img);
     }
@@ -429,7 +449,7 @@ class MainScene extends Phaser.Scene {
       this.addStaticCastleImages(0, B.p1Data, this.buildSprites);
     }
     const originX = castleX(B.side), oy = originYOf(B.side);
-    const chImg = this.add.image(originX + CASTLE_W / 2, oy + CFG.rows * CELL - 4,
+    const chImg = this.add.image(originX + CASTLE_W / 2, oy + CFG.rows * CELL - 3,
       B.side === 0 ? 'chassis_blue' : 'chassis_red').setOrigin(0.5, 0).setDepth(4);
     this.buildSprites.push(chImg);
     for (const [key, type] of B.layout) {
@@ -440,7 +460,7 @@ class MainScene extends Phaser.Scene {
       this.buildSprites.push(img);
     }
     for (const h of B.heroes) {
-      const img = this.add.image(originX + h.c * CELL + CELL / 2, oy + (h.r + 1) * CELL - 2,
+      const img = this.add.image(originX + h.c * CELL + CELL / 2, oy + (h.r + 1) * CELL - 1,
         `hero_${B.side}_${h.id}`).setOrigin(0.5, 1).setDepth(7);
       this.buildSprites.push(img);
     }
@@ -490,7 +510,7 @@ class MainScene extends Phaser.Scene {
       img = this.add.image(ox + B.hover.c * CELL + CELL / 2, oy + B.hover.r * CELL + CELL / 2,
         this.blockTexture(sel.id, B.side)).setDepth(9).setAlpha(0.6);
     } else if (sel.kind === 'hero') {
-      img = this.add.image(ox + B.hover.c * CELL + CELL / 2, oy + (B.hover.r + 1) * CELL - 2,
+      img = this.add.image(ox + B.hover.c * CELL + CELL / 2, oy + (B.hover.r + 1) * CELL - 1,
         `hero_${B.side}_${sel.id}`).setOrigin(0.5, 1).setDepth(9).setAlpha(0.6);
     }
     this.buildGhost = img;
@@ -528,10 +548,17 @@ class MainScene extends Phaser.Scene {
   }
 
   showBanner(text) {
-    this.banner.setText(text).setAlpha(1).setScale(0.8).setY(150);
+    const cam = this.cameras.main;
+    const z = cam.zoom || 1;
+    const midX = cam.scrollX + cam.width / 2;
+    const midY = cam.scrollY + cam.height / 2;
+    const topY = midY - (cam.height / 2) / z;
+    const wx = midX;
+    const wy = topY + 46 / z;
+    this.banner.setText(text).setAlpha(1).setScale(0.8 / z).setPosition(wx, wy + 24 / z);
     this.tweens.killTweensOf(this.banner);
-    this.tweens.add({ targets: this.banner, scale: 1, duration: 220, ease: 'Back.out' });
-    this.tweens.add({ targets: this.banner, alpha: 0, y: 118, delay: 650, duration: 350 });
+    this.tweens.add({ targets: this.banner, scale: 1 / z, duration: 220, ease: 'Back.out' });
+    this.tweens.add({ targets: this.banner, alpha: 0, y: wy - 8 / z, delay: 650, duration: 350 });
   }
 
   // ---------- 输入 ----------
@@ -539,8 +566,9 @@ class MainScene extends Phaser.Scene {
     this.input.on('pointerdown', (p) => {
       if (UI.menu.classList.contains('show')) return;
       if (state.screen === 'build') {
-        this.updateBuildHoverAt(p.x, p.y);
-        const cell = this.buildCellAt(p.x, p.y);
+        const wp = this.cameras.main.getWorldPoint(p.x, p.y);
+        this.updateBuildHoverAt(wp.x, wp.y);
+        const cell = this.buildCellAt(wp.x, wp.y);
         if (cell) clickBuildCell(cell.c, cell.r);
         return;
       }
@@ -551,7 +579,8 @@ class MainScene extends Phaser.Scene {
     this.input.on('pointermove', (p) => {
       if (UI.menu.classList.contains('show')) return;
       if (state.screen === 'build') {
-        this.updateBuildHoverAt(p.x, p.y);
+        const wp = this.cameras.main.getWorldPoint(p.x, p.y);
+        this.updateBuildHoverAt(wp.x, wp.y);
         return;
       }
       if (!state.drag || !state.drag.active) return;
