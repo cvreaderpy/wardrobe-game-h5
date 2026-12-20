@@ -41,8 +41,9 @@ function terrainAt(x) {
   return terrain[Math.round(x)];
 }
 
-function randWind() {
-  return Math.floor(Math.random() * (CFG.windMax * 2 + 1)) - CFG.windMax;
+function randWind(max) {
+  const m = max != null ? max : CFG.windMax;
+  return Math.floor(Math.random() * (m * 2 + 1)) - m;
 }
 
 function curPlayer() {
@@ -210,7 +211,7 @@ function newGame(config) {
     pillars: [],
     turn: 0,
     round: 1,
-    wind: randWind(),
+    wind: 0,
     phase: 'aim',
     shots: [],
     doneTrails: [],
@@ -268,7 +269,7 @@ function newGame(config) {
 
   state.turn = Math.floor(Math.random() * n);
   state.round = 1;
-  state.wind = randWind();
+  state.wind = randWind(theme.windMax != null ? theme.windMax : CFG.windMax);
   startTurn(state.turn, false);
   syncUI();
 }
@@ -295,7 +296,8 @@ function startTurn(idx, wrap) {
   const p = state.players[idx];
   state.turn = idx;
   if (wrap) state.round++;
-  if (wrap || state.theme.windChange === 'turn') state.wind = randWind();
+  // 每回合风力都重新随机，避免上一发的角度/力度直接复读
+  state.wind = randWind(state.theme.windMax != null ? state.theme.windMax : CFG.windMax);
 
   state.phase = 'aim';
   state.turnTimeLeft = CFG.turnTime;
@@ -692,7 +694,7 @@ function explode(x, y, s) {
       if (dmg > 0 && c.shieldTurns > 0) dmg = Math.max(1, Math.round(dmg * 0.5));
       if (dmg > 0) {
         c.hp = Math.max(0, c.hp - dmg);
-        hitCastles.push(c);
+        hitCastles.push({ c, d });
         const suffix = s.mult >= 2 ? ` ×${s.mult}` : '';
         addFloater(c.x, castleRect(c).y - 16, `-${dmg}${suffix}`, s.mult >= 2 ? '#ff5252' : '#ffffff');
       }
@@ -711,10 +713,25 @@ function explode(x, y, s) {
     }
   }
 
+  // 爆炸击退：把被命中的城堡沿水平方向推开，使同一套角度/力度无法稳定复读
+  for (const h of hitCastles) {
+    const c = h.c;
+    if (c.hp <= 0) continue;
+    const dx = c.x - x;
+    const dir = Math.abs(dx) > 6 ? Math.sign(dx) : (s.vx >= 0 ? 1 : -1);
+    let push = Math.min(50, 14 + 16 * s.mult) * (1 - h.d / R) + 4;
+    if (c.shieldTurns > 0) push *= 0.5;
+    push = Math.round(push);
+    if (push > 0) {
+      c.x = clamp(c.x + dir * push, 64, W - 64);
+    }
+  }
+
   for (const c of state.players) settleCastle(c);
 
   if (state.theme.slide) {
-    for (const c of hitCastles) {
+    for (const h of hitCastles) {
+      const c = h.c;
       if (c.hp <= 0) continue;
       const g = terrainAt(c.x + 10) - terrainAt(c.x - 10);
       if (Math.abs(g) > 4) {

@@ -10,7 +10,7 @@ const CFG = {
   gravity: 900,          // 默认重力 px/s^2（场景可覆盖）
   maxSpeed: 800,         // 力度 100 时的初速度 px/s
   windAccel: 16,         // 每单位风力的水平加速度 px/s^2
-  windMax: 8,
+  windMax: 10,
   explosionRadius: 40,   // 默认伤害半径
   craterRadius: 30,      // 默认挖坑半径
   baseDamage: 22,        // 爆炸中心伤害
@@ -77,9 +77,9 @@ const THEMES = {
     sky: ['#e8b25e', '#f6d79a', '#fdf1d6'],
     ground: ['#d9b26a', '#a47a3c'],
     grass: '#f0d089', grassDark: 'rgba(150, 110, 50, 0.6)',
-    gravity: 900, craterMul: 1.5, weather: 'sand', windChange: 'turn',
+    gravity: 900, craterMul: 1.5, weather: 'sand', windMax: 13,
     gen: 'desert', hazardY: null,
-    desc: '沙地爆炸坑更大；沙尘暴让风力每回合重新随机',
+    desc: '沙地爆炸坑更大；沙尘暴让风力更强（最高 ±13）',
   },
   bay: {
     id: 'bay', name: '海盗海湾',
