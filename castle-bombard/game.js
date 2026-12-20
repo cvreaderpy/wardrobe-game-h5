@@ -1053,6 +1053,8 @@ function refreshSetupUI() {
 }
 
 function showSetup() {
+  // 每次打开设置面板默认回到随机场景，避免沿用上一次手选的场景
+  setupSel.themeId = 'random';
   refreshSetupUI();
   UI.setup.classList.add('show');
 }
