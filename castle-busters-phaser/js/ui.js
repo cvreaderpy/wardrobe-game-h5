@@ -220,7 +220,7 @@ function refreshMenuUI() {
   renderChips(UI.modeChips, MODE_OPTIONS, 'mode');
   renderChips(UI.themeChips, THEME_OPTIONS, 'themeId');
   if (setupSel.themeId === 'random') {
-    UI.themeDesc.textContent = '每局随机选择战场；地形（挡路大山 / 锯齿群峰 / 大裂谷 / 阶梯台地 / 拐弯山丘 / 孤峰石柱等）与城堡站位都会随机变化，双方随机分配小城堡直接开战。';
+    UI.themeDesc.textContent = '每局随机选择战场；巨型地形（挡路巨峰 / 双子巨峰 / 锯齿山脉 / 天坑裂谷 / 天梯台地 / 巨浪山丘 / 石林尖峰 / 左·右屏石壁 / 孤峰擎天 / 高台绝壁）与站位随机变化，双方随机分配迷你小城堡直接开战。';
   } else {
     const th = THEMES[setupSel.themeId];
     UI.themeDesc.textContent = th ? `${th.name}：${th.desc}；每局随机山景构图、地形与城堡站位。` : '';

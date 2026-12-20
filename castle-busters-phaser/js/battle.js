@@ -22,7 +22,7 @@ function updateAimFromHero() {
   state.aimFacing = dir;
   state.aimAngle = 45;
   state.aimPower = 65;
-  state.aimMuzzle = { x: hero.img.x + dir * 6, y: hero.img.y - 8 };
+  state.aimMuzzle = { x: hero.img.x + dir * 5, y: hero.img.y - 6 };
 }
 
 function canHumanAct() {
@@ -190,9 +190,9 @@ Object.assign(MainScene.prototype, {
       const def = HERO_MAP[hp.id];
       if (!def) continue;
       const x = originX + hp.c * CELL + CELL / 2;
-      const y = originY + hp.r * CELL + CELL - 7;
+      const y = originY + hp.r * CELL + CELL - 6;
       const img = this.matter.add.image(x, y, `hero_${side}_${hp.id}`, null, {
-        shape: { type: 'rectangle', width: 10, height: 15 },
+        shape: { type: 'rectangle', width: 8, height: 12 },
         friction: 0.9, frictionStatic: 1, restitution: 0.05, density: 0.75, frictionAir: 0.01,
         label: 'hero',
       });
@@ -309,7 +309,7 @@ Object.assign(MainScene.prototype, {
       const h = body.ref;
       if (!h.alive) return;
       h.hp = Math.max(0, h.hp - Math.round(dmg));
-      this.floater(body.position.x, body.position.y - 18, `-${Math.round(dmg)}`, '#ff8a65');
+      this.floater(body.position.x, body.position.y - 14, `-${Math.round(dmg)}`, '#ff8a65');
       if (h.hp <= 0) this.killHero(h);
       state.uiDirty = true;
     } else if (body.kind === 'chassis') {
@@ -436,7 +436,7 @@ Object.assign(MainScene.prototype, {
             if (dmg > 0) {
               ch.hp = Math.max(0, ch.hp - dmg);
               if (enemySide) dealt += dmg;
-              this.floater(ch.cx, ch.cy - 20, `-${dmg}`, '#ffd54f');
+              this.floater(ch.cx, ch.cy - 16, `-${dmg}`, '#ffd54f');
               if (ch.hp <= 0) this.toDestroy.push({ kind: 'chassis', ref: ch });
             }
           }
@@ -450,14 +450,14 @@ Object.assign(MainScene.prototype, {
             if (dmg > 0) {
               h.hp = Math.max(0, h.hp - dmg);
               if (enemySide) dealt += dmg;
-              this.floater(hp.x, hp.y - 18, `-${dmg}`, '#ff8a65');
+              this.floater(hp.x, hp.y - 14, `-${dmg}`, '#ff8a65');
               const kd = Math.max(0.25, 1 - d / R);
               const dir = hp.x >= x ? 1 : -1;
               const body = h.img.body;
               if (body.isSleeping) M.Sleeping.set(body, false);
               M.Body.setVelocity(body, {
-                x: body.velocity.x + dir * 6 * kd,
-                y: body.velocity.y - 4.5 * kd,
+                x: body.velocity.x + dir * 5 * kd,
+                y: body.velocity.y - 3.5 * kd,
               });
               if (h.hp <= 0) this.killHero(h);
             }
@@ -474,7 +474,7 @@ Object.assign(MainScene.prototype, {
             if (Math.hypot(hp.x - x, hp.y - y) < R && h.hp < h.maxHp) {
               const amt = Math.min(def.heal, h.maxHp - h.hp);
               h.hp += amt;
-              this.floater(hp.x, hp.y - 18, `+${amt}`, '#8cff9e');
+              this.floater(hp.x, hp.y - 14, `+${amt}`, '#8cff9e');
               this.pHeal.explode(5, hp.x, hp.y);
               healed = true;
             }
@@ -565,7 +565,7 @@ Object.assign(MainScene.prototype, {
     const p = h.img.body.position;
     this.pSpark.explode(10, p.x, p.y);
     this.pSmoke.explode(4, p.x, p.y);
-    this.floater(p.x, p.y - 18, '阵亡', '#ff5252');
+    this.floater(p.x, p.y - 14, '阵亡', '#ff5252');
     this.toDestroy.push({ kind: 'hero', ref: h });
     const c = state.castles[h.side];
     if (state.activeHeroIds[h.side] === h.id) {
@@ -626,7 +626,7 @@ Object.assign(MainScene.prototype, {
   floater(x, y, text, color) {
     const t = this.add.text(x, y, text, {
       fontFamily: '"PingFang SC","Microsoft YaHei",sans-serif',
-      fontSize: '17px', fontStyle: 'bold', color, stroke: '#0a0e16', strokeThickness: 3.5,
+      fontSize: '14px', fontStyle: 'bold', color, stroke: '#0a0e16', strokeThickness: 3,
     }).setOrigin(0.5).setDepth(21);
     this.tweens.add({
       targets: t, y: y - 30, alpha: 0, duration: 950, ease: 'Cubic.out',
@@ -680,7 +680,7 @@ Object.assign(MainScene.prototype, {
         if (!h.alive || h.removed) continue;
         if (h.side === owner && inOwnCastleZone(owner, x, y)) continue;
         const hp = h.img.body.position;
-        if (Math.abs(x - hp.x) <= 6 && Math.abs(y - hp.y) <= 8.5) return { kind: 'hero', ref: h };
+        if (Math.abs(x - hp.x) <= 4.5 && Math.abs(y - hp.y) <= 6.5) return { kind: 'hero', ref: h };
       }
     }
     return null;
@@ -693,7 +693,7 @@ Object.assign(MainScene.prototype, {
     const dx = px - hx;
     if (dx > 6) state.aimFacing = 1;
     else if (dx < -6) state.aimFacing = -1;
-    state.aimMuzzle = { x: hx + state.aimFacing * 6, y: hy - 8 };
+    state.aimMuzzle = { x: hx + state.aimFacing * 5, y: hy - 6 };
     const mdx = px - state.aimMuzzle.x;
     const mdy = py - state.aimMuzzle.y;
     const fx = Math.max(1, mdx * state.aimFacing);
@@ -743,12 +743,12 @@ Object.assign(MainScene.prototype, {
         const col = state.turn === 0 ? 0x4fc3f7 : 0xff8a65;
         const now = this.time.now;
         const bob = Math.sin(now * 0.006) * 3;
-        this.previewGfx.lineStyle(2.2, col, 0.9);
-        this.previewGfx.strokeCircle(hx, hy + 1, 11 + Math.sin(now * 0.005) * 1.0);
+        this.previewGfx.lineStyle(2, col, 0.9);
+        this.previewGfx.strokeCircle(hx, hy + 1, 9 + Math.sin(now * 0.005) * 0.8);
         this.previewGfx.fillStyle(col, 0.95);
-        this.previewGfx.fillTriangle(hx - 4, hy - 24 + bob, hx + 4, hy - 24 + bob, hx, hy - 31 + bob);
-        this.previewGfx.lineStyle(1.8, 0xffffff, 0.85);
-        this.previewGfx.strokeTriangle(hx - 4, hy - 24 + bob, hx + 4, hy - 24 + bob, hx, hy - 31 + bob);
+        this.previewGfx.fillTriangle(hx - 3.2, hy - 19 + bob, hx + 3.2, hy - 19 + bob, hx, hy - 25 + bob);
+        this.previewGfx.lineStyle(1.6, 0xffffff, 0.85);
+        this.previewGfx.strokeTriangle(hx - 3.2, hy - 19 + bob, hx + 3.2, hy - 19 + bob, hx, hy - 25 + bob);
       }
     }
     if (state.phase !== 'aim' || !state.drag || !state.drag.active || !state.drag.moved) {
@@ -803,13 +803,13 @@ Object.assign(MainScene.prototype, {
     }
     const x = d.x, y = d.y;
     this.previewGfx.lineStyle(3, 0x14202f, 0.45);
-    this.previewGfx.strokeCircle(x, y, 12);
+    this.previewGfx.strokeCircle(x, y, 10);
     this.previewGfx.lineStyle(1.8, 0xfff59d, 0.95);
-    this.previewGfx.strokeCircle(x, y, 12);
-    this.previewGfx.lineBetween(x - 19, y, x - 7, y);
-    this.previewGfx.lineBetween(x + 7, y, x + 19, y);
-    this.previewGfx.lineBetween(x, y - 19, x, y - 7);
-    this.previewGfx.lineBetween(x, y + 7, x, y + 19);
+    this.previewGfx.strokeCircle(x, y, 10);
+    this.previewGfx.lineBetween(x - 16, y, x - 6, y);
+    this.previewGfx.lineBetween(x + 6, y, x + 16, y);
+    this.previewGfx.lineBetween(x, y - 16, x, y - 6);
+    this.previewGfx.lineBetween(x, y + 6, x, y + 16);
     const buffTxt = state.buffs[state.turn].powerShots > 0 ? ' · 强化×1.4' : '';
     this.aimLabel.setText(`${state.aimAngle}° · 力度 ${state.aimPower}${buffTxt}`).setVisible(true);
     const tw = this.aimLabel.width, th = this.aimLabel.height;
@@ -827,7 +827,7 @@ Object.assign(MainScene.prototype, {
     state.aimHero = hero;
     state.aimFacing = -1;
     const def = hero.def;
-    const muzzle = { x: hero.img.x - 6, y: hero.img.y - 8 };
+    const muzzle = { x: hero.img.x - 5, y: hero.img.y - 6 };
     const enemy = state.castles[0];
     const aliveHeroes = enemy.heroes.filter(h => h.alive);
     let tx, ty;
@@ -838,16 +838,57 @@ Object.assign(MainScene.prototype, {
       tx = enemy.chassis.cx; ty = enemy.chassis.cy;
     }
     let best = { score: Infinity, angle: 45, power: 65 };
+    let bestClear = null;
+    const f = state.field;
+    const baseRef = Math.min(f.baseY[0], f.baseY[1]);
+    const wallL = castleX(0) + CASTLE_W + 10, wallR = castleX(1) - 10;
+    const yTarget = clamp(Math.min(muzzle.y, ty) - 30, 110, baseRef - 40);
+    const evalShot = (a, pw) => {
+      const res = this.aiSim(muzzle, -1, a, pw, def);
+      let score = Math.hypot(res.x - tx, res.y - ty);
+      if (res.hit && res.hit !== 'ground') score -= 26;
+      if (res.hit === 'chassis' && !aliveHeroes.length) score -= 30;
+      if (score < best.score) best = { score, angle: a, power: pw };
+      // 清障候选：打在明显高于地面的障碍山体/石壁上（用于先开路再打）
+      if (res.hit === 'ground' && res.x > wallL && res.x < wallR) {
+        const tx0 = Math.round(clamp(res.x, 0, W));
+        if (f.ys[tx0] < baseRef - 35) {
+          const cs = res.x - 2.2 * Math.abs(res.y - yTarget);
+          if (!bestClear || cs > bestClear.score) bestClear = { score: cs, angle: a, power: pw };
+        }
+      }
+      return res;
+    };
     for (let a = 12; a <= 84; a += 4) {
-      for (let pw = 20; pw <= 100; pw += 4) {
-        const res = this.aiSim(muzzle, -1, a, pw, def);
-        let score = Math.hypot(res.x - tx, res.y - ty);
-        if (res.hit === 'chassis' && !aliveHeroes.length) score -= 30;
-        if (score < best.score) best = { score, angle: a, power: pw };
+      for (let pw = 20; pw <= 100; pw += 4) evalShot(a, pw);
+    }
+    // 若有直接命中解就用命中解（分数已被 -26 奖励压低）；否则用清障解把挡路地形炸开
+    const useClear = !(best.score < 40) && !!bestClear;
+    let pick = useClear ? bestClear : best;
+    // 局部加密搜索（角度/力度 ±3 步长 1），提升穿缝与隧道的精度
+    const b0 = { ...pick };
+    for (let da = -3; da <= 3; da++) {
+      for (let dp = -3; dp <= 3; dp++) {
+        if (!da && !dp) continue;
+        const a = clamp(b0.angle + da, 5, 89), pw = clamp(b0.power + dp, 15, 100);
+        if (useClear) {
+          const res = this.aiSim(muzzle, -1, a, pw, def);
+          if (res.hit === 'ground' && res.x > wallL && res.x < wallR) {
+            const tx0 = Math.round(clamp(res.x, 0, W));
+            if (f.ys[tx0] < baseRef - 35) {
+              const cs = res.x - 2.2 * Math.abs(res.y - yTarget);
+              if (cs > pick.score) pick = { score: cs, angle: a, power: pw };
+            }
+          }
+        } else {
+          const before = best.score;
+          evalShot(a, pw);
+          if (best.score < before) pick = best;
+        }
       }
     }
-    state.aimAngle = clamp(Math.round(best.angle + (Math.random() * 2 - 1) * 3.5), 0, 90);
-    state.aimPower = clamp(Math.round(best.power + (Math.random() * 2 - 1) * 6), 15, 100);
+    state.aimAngle = clamp(Math.round(pick.angle + (Math.random() * 2 - 1) * 2.2), 0, 90);
+    state.aimPower = clamp(Math.round(pick.power + (Math.random() * 2 - 1) * 4), 15, 100);
     state.aimMuzzle = muzzle;
     syncBattleUI();
     fireActive();
@@ -908,7 +949,7 @@ Object.assign(MainScene.prototype, {
         for (const pk of state.pickups.slice()) {
           if (pk.taken) continue;
           const py = pk.img ? pk.img.y : pk.y0;
-          if (Math.hypot(p.x - pk.x, p.y - py) < 20) this.collectPickup(pk, s.owner);
+          if (Math.hypot(p.x - pk.x, p.y - py) < 16) this.collectPickup(pk, s.owner);
         }
       }
       if (p.x < -80 || p.x > W + 80 || p.y > H + 120 || s.age > 7) {

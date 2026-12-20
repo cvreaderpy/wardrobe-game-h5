@@ -8,11 +8,11 @@ const CFG = {
   gravityY: 0.9,
   gravityPerTick: 0.25,
   maxSpeed: 15.8,       // 力度 100 时的初速度（px/tick）
-  cell: 18,             // 精致小城堡：把舞台让给夸张地形
+  cell: 14,             // 迷你小城堡：把舞台让给巨型地形
   cols: 7,
   rows: 7,
-  chassisH: 12,
-  chassisOverhang: 8,
+  chassisH: 10,
+  chassisOverhang: 6,
   groundY: 472,
   heroHp: 48,
   chassisHp: 180,
@@ -42,39 +42,39 @@ const BLOCK_ORDER = ['stone', 'wood', 'roof'];
 const HEROES = [
   {
     id: 'knight', name: '骑士', weapon: '加农炮',
-    desc: '标准炮弹：伤害 30，爆炸范围 32，弹坑 21（贴脸命中可拆木梁/屋顶）',
-    dmg: 30, radius: 32, dig: 21, knock: 3, ammoMax: 4, startAmmo: 4,
-    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_ball', shotRadius: 4.5,
+    desc: '标准炮弹：伤害 30，爆炸范围 32，弹坑 24（贴脸命中可拆木梁/屋顶）',
+    dmg: 30, radius: 32, dig: 24, knock: 3, ammoMax: 4, startAmmo: 4,
+    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_ball', shotRadius: 3.5,
   },
   {
     id: 'bomber', name: '爆破手', weapon: '大炸弹',
-    desc: '大范围爆破：伤害 50，爆炸范围 45，弹坑 32（中心可直接炸碎石墙并掀飞周围方块）',
-    dmg: 50, radius: 45, dig: 32, knock: 4.5, ammoMax: 2, startAmmo: 2,
-    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_bomb', shotRadius: 6,
+    desc: '大范围爆破：伤害 50，爆炸范围 45，弹坑 38（清障开路的主力，中心直接炸碎石墙）',
+    dmg: 50, radius: 45, dig: 38, knock: 4.5, ammoMax: 2, startAmmo: 2,
+    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_bomb', shotRadius: 4.5,
   },
   {
     id: 'gunner', name: '散弹手', weapon: '三连散弹',
-    desc: '一次三发扇形：单发伤害 13，爆炸范围 23，弹坑 14',
-    dmg: 13, radius: 23, dig: 14, knock: 2, ammoMax: 2, startAmmo: 2,
-    shots: 3, spread: 7, pierce: 0, shotTex: 'shot_pellet', shotRadius: 4,
+    desc: '一次三发扇形：单发伤害 13，爆炸范围 23，弹坑 16',
+    dmg: 13, radius: 23, dig: 16, knock: 2, ammoMax: 2, startAmmo: 2,
+    shots: 3, spread: 7, pierce: 0, shotTex: 'shot_pellet', shotRadius: 3,
   },
   {
     id: 'lancer', name: '钻地手', weapon: '穿甲弹',
-    desc: '穿透 1 个方块后爆炸：伤害 38，爆炸范围 26，弹坑 23',
-    dmg: 38, radius: 26, dig: 23, knock: 3, ammoMax: 1, startAmmo: 1,
-    shots: 1, spread: 0, pierce: 1, shotTex: 'shot_drill', shotRadius: 5.5,
+    desc: '穿透 1 个方块后爆炸：伤害 38，爆炸范围 26，弹坑 26',
+    dmg: 38, radius: 26, dig: 26, knock: 3, ammoMax: 1, startAmmo: 1,
+    shots: 1, spread: 0, pierce: 1, shotTex: 'shot_drill', shotRadius: 4.2,
   },
   {
     id: 'medic', name: '牧师', weapon: '圣光弹',
     desc: '支援：伤害 16 / 范围 33，爆炸治疗范围内友军 +20 生命，并修复友方方块 +18',
-    dmg: 16, radius: 33, dig: 9, knock: 2, heal: 20, repair: 18, ammoMax: 2, startAmmo: 2,
-    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_holy', shotRadius: 4.5,
+    dmg: 16, radius: 33, dig: 10, knock: 2, heal: 20, repair: 18, ammoMax: 2, startAmmo: 2,
+    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_holy', shotRadius: 3.5,
   },
   {
     id: 'drummer', name: '鼓手', weapon: '战鼓炮',
-    desc: '士气：伤害 26 / 范围 32 / 弹坑 20；只要鼓手存活，己方全体英雄伤害 +15%',
-    dmg: 26, radius: 32, dig: 20, knock: 3, auraDmg: 0.15, ammoMax: 3, startAmmo: 3,
-    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_ball', shotRadius: 4.5,
+    desc: '士气：伤害 26 / 范围 32 / 弹坑 23；只要鼓手存活，己方全体英雄伤害 +15%',
+    dmg: 26, radius: 32, dig: 23, knock: 3, auraDmg: 0.15, ammoMax: 3, startAmmo: 3,
+    shots: 1, spread: 0, pierce: 0, shotTex: 'shot_ball', shotRadius: 3.5,
   },
 ];
 const HERO_MAP = {};

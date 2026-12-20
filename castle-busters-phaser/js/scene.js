@@ -88,19 +88,21 @@ class MainScene extends Phaser.Scene {
     if (!state.pickups) state.pickups = [];
     const kind = PICKUP_IDS[Math.floor(Math.random() * PICKUP_IDS.length)];
     const def = PICKUPS[kind];
-    const left = castleX(0) + CASTLE_W + 34;
-    const right = castleX(1) - 34;
+    const left = castleX(0) + CASTLE_W + 24;
+    const right = castleX(1) - 24;
     const span = Math.max(30, right - left);
-    let x = left + Math.random() * span;
-    for (let tries = 0; tries < 6; tries++) {
+    let x = left + span * (0.15 + Math.random() * 0.7);
+    for (let tries = 0; tries < 20; tries++) {
+      const cand = left + Math.random() * span;
       let clash = false;
-      for (const p of state.pickups) if (Math.abs(p.x - x) < 52) { clash = true; break; }
-      if (!clash) break;
-      x = left + ((x - left + span * 0.37) % span);
+      for (const p of state.pickups) if (Math.abs(p.x - cand) < 42) { clash = true; break; }
+      // 避开巨型山体：补给只出现在低空/谷地，山太高就换位置
+      if (terrainAt(cand) > 150 && !clash) { x = cand; break; }
+      x = cand;
     }
-    let y = 120 + Math.random() * 150;
-    const maxY = terrainAt(x) - 66;
-    if (y > maxY) y = Math.max(70, maxY);
+    let y = 70 + Math.random() * 150;
+    const maxY = terrainAt(x) - 46;
+    if (y > maxY) y = Math.max(52, maxY);
     let col = 0xffffff;
     try { col = parseInt(def.color.slice(1), 16); } catch (e) {}
     const glow = this.add.image(x, y, 'px_glow').setDepth(10).setBlendMode(Phaser.BlendModes.ADD)
