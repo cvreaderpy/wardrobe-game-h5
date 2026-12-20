@@ -336,10 +336,10 @@ function refreshMenuUI() {
   renderChips(UI.modeChips, MODE_OPTIONS, 'mode');
   renderChips(UI.themeChips, THEME_OPTIONS, 'themeId');
   if (setupSel.themeId === 'random') {
-    UI.themeDesc.textContent = '每局随机选择战场。';
+    UI.themeDesc.textContent = '每局随机选择战场；山景构图、地形剖面（双丘 / 高台 / 中央山丘 / 深谷等）与城堡站位都会随机变化。';
   } else {
     const th = THEMES[setupSel.themeId];
-    UI.themeDesc.textContent = th ? `${th.name}：${th.desc}` : '';
+    UI.themeDesc.textContent = th ? `${th.name}：${th.desc}；每局随机山景构图、地形与城堡站位。` : '';
   }
 }
 

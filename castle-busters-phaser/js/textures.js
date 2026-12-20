@@ -765,58 +765,7 @@ function drawDebrisTex(ctx, kind) {
   ctx.fill();
 }
 
-// ---------- 主题背景画 ----------
-function drawBackgroundTex(ctx, themeId) {
-  const P = BG_PALETTES[themeId] || BG_PALETTES.jungle;
-  const W = 960, H = 540;
-  // 天空
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, P.sky[0]);
-  sky.addColorStop(0.55, P.sky[1]);
-  sky.addColorStop(1, P.sky[2]);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-
-  // 星星（夜）
-  if (P.stars) {
-    for (let i = 0; i < 90; i++) {
-      const x = hash2(i * 3.1) * W;
-      const y = hash2(i * 7.7 + 2) * 300;
-      const r = 0.6 + hash2(i * 1.9) * 1.6;
-      ctx.fillStyle = `rgba(255,255,255,${0.35 + hash2(i * 5.3) * 0.5})`;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // 天体
-  const sx = P.sunX || 480, sy = P.sunY || 96;
-  const glow = ctx.createRadialGradient(sx, sy, 6, sx, sy, 170);
-  glow.addColorStop(0, P.glowA);
-  glow.addColorStop(0.35, P.glowB);
-  glow.addColorStop(1, P.glowC);
-  ctx.fillStyle = glow;
-  ctx.fillRect(sx - 180, sy - 180, 360, 360);
-  circleFill(ctx, sx, sy, P.sunR || 42, P.sunColor);
-
-  // 云
-  if (P.clouds) {
-    for (let i = 0; i < 5; i++) {
-      const cx = 80 + hash2(i * 9.1) * (W - 160);
-      const cy = 50 + hash2(i * 4.7 + 1) * 130;
-      const s = 0.7 + hash2(i * 2.3) * 0.7;
-      drawCloudBlob(ctx, cx, cy, s, P.cloudColor || 'rgba(255,255,255,0.8)');
-    }
-  }
-
-  // 主题远景
-  drawThemeScenery(ctx, themeId, P);
-
-  // 地面
-  drawGroundArt(ctx, P);
-}
-
+// ---------- 主题背景画（每主题 3 套构图变体，只画天空与远景，地面由每局地形层绘制） ----------
 function hash2(n) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -834,11 +783,78 @@ function drawCloudBlob(ctx, x, y, s, color) {
   ctx.restore();
 }
 
-function drawThemeScenery(ctx, id, P) {
+function fillRidge(ctx, yAt, x0, x1, bottom, step, fill, stroke, lw) {
+  ctx.beginPath();
+  ctx.moveTo(x0, bottom);
+  for (let x = x0; x <= x1; x += step) ctx.lineTo(x, yAt(x));
+  ctx.lineTo(x1, bottom);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 4; ctx.stroke(); }
+}
+
+function drawBackgroundTex(ctx, themeId, variant) {
+  const P = BG_PALETTES[themeId] || BG_PALETTES.jungle;
+  const v = variant || 0;
+  const W = 960, H = 540;
+  const r = i => hash2(v * 37.13 + i * 7.77 + 1.3);
+  // 天空
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, P.sky[0]);
+  sky.addColorStop(0.55, P.sky[1]);
+  sky.addColorStop(1, P.sky[2]);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  // 星星（夜）
+  if (P.stars) {
+    for (let i = 0; i < 90; i++) {
+      const x = hash2(i * 3.1 + v * 5.7) * W;
+      const y = hash2(i * 7.7 + 2 + v * 3.3) * 300;
+      const rad = 0.6 + hash2(i * 1.9) * 1.6;
+      ctx.fillStyle = `rgba(255,255,255,${0.35 + hash2(i * 5.3) * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 天体
+  const sx = 170 + r(1) * 620;
+  const sy = 66 + r(2) * 56;
+  const glow = ctx.createRadialGradient(sx, sy, 6, sx, sy, 170);
+  glow.addColorStop(0, P.glowA);
+  glow.addColorStop(0.35, P.glowB);
+  glow.addColorStop(1, P.glowC);
+  ctx.fillStyle = glow;
+  ctx.fillRect(sx - 180, sy - 180, 360, 360);
+  circleFill(ctx, sx, sy, P.sunR || 42, P.sunColor);
+
+  // 云
+  if (P.clouds) {
+    const n = 4 + (v % 2);
+    for (let i = 0; i < n; i++) {
+      const cx = 70 + r(10 + i) * (W - 140);
+      const cy = 44 + r(20 + i) * 130;
+      const s = 0.6 + r(30 + i) * 0.75;
+      drawCloudBlob(ctx, cx, cy, s, P.cloudColor || 'rgba(255,255,255,0.8)');
+    }
+  }
+
+  // 主题远景
+  drawThemeScenery(ctx, themeId, P, v);
+}
+
+function drawThemeScenery(ctx, id, P, variant) {
   const W = 960;
+  const v = variant || 0;
+  const r = i => hash2(v * 37.13 + i * 7.77 + 1.3);
   if (id === 'volcano') {
-    // 远处火山
-    const drawVolcano = (cx, base, w, h, glow) => {
+    // 远山
+    fillRidge(ctx, x => 382 + Math.sin(x * 0.006 + 1.4 + r(1) * 2) * 26 + Math.sin(x * 0.014 + r(2) * 3) * 11,
+      0, W, 480, 12, '#3a1c1c');
+    // 火山
+    const drawVolcano = (cx, base, w, h) => {
       ctx.beginPath();
       ctx.moveTo(cx - w, base);
       ctx.quadraticCurveTo(cx - w * 0.35, base - h * 0.75, cx - w * 0.12, base - h);
@@ -863,22 +879,23 @@ function drawThemeScenery(ctx, id, P) {
       ctx.ellipse(cx, base - h, 80, 46, 0, 0, Math.PI * 2);
       ctx.fill();
       // 熔岩流
+      const cut = (cx < 480 ? -1 : 1) * 24;
+      ctx.lineCap = 'round';
       ctx.strokeStyle = 'rgba(255,130,40,0.9)';
       ctx.lineWidth = 8;
-      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(cx - 10, base - h + 8);
-      ctx.quadraticCurveTo(cx - 40, base - h * 0.5, cx - 20, base);
+      ctx.quadraticCurveTo(cx + cut * 1.6, base - h * 0.5, cx + cut, base);
       ctx.stroke();
       ctx.strokeStyle = 'rgba(255,220,120,0.8)';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(cx - 10, base - h + 8);
-      ctx.quadraticCurveTo(cx - 40, base - h * 0.5, cx - 20, base);
+      ctx.quadraticCurveTo(cx + cut * 1.6, base - h * 0.5, cx + cut, base);
       ctx.stroke();
       // 烟柱
       for (let i = 0; i < 5; i++) {
-        const px = cx + Math.sin(i * 1.3) * 26 * (i * 0.5 + 0.4);
+        const px = cx + Math.sin(i * 1.3 + v) * 26 * (i * 0.5 + 0.4);
         const py = base - h - 30 - i * 34;
         ctx.fillStyle = `rgba(90, 70, 70, ${0.4 - i * 0.06})`;
         ctx.beginPath();
@@ -886,60 +903,63 @@ function drawThemeScenery(ctx, id, P) {
         ctx.fill();
       }
     };
-    drawVolcano(690, 430, 260, 240, true);
-    drawVolcano(180, 440, 190, 150, false);
-    // 远山
-    ctx.fillStyle = '#3a1c1c';
-    ctx.beginPath();
-    ctx.moveTo(0, 470);
-    for (let x = 0; x <= W; x += 12) {
-      const y = 380 + Math.sin(x * 0.006 + 2.1) * 26 + Math.sin(x * 0.014) * 10;
-      ctx.lineTo(x, y);
+    if (v === 1) {
+      drawVolcano(300 + r(3) * 80, 436, 180, 160);
+      drawVolcano(720 + r(4) * 60, 436, 250, 250);
+    } else if (v === 2) {
+      drawVolcano(150 + r(3) * 60, 438, 220, 220);
+      drawVolcano(520 + r(4) * 80, 438, 170, 180);
+      drawVolcano(830, 438, 130, 120);
+    } else {
+      drawVolcano(690, 434, 260, 240);
+      drawVolcano(170 + r(3) * 40, 440, 190, 150);
     }
-    ctx.lineTo(W, 470);
-    ctx.closePath();
-    ctx.fill();
+    // 中景暗色岩丘
+    fillRidge(ctx, x => 430 + Math.sin(x * 0.011 + 3 + r(10) * 2) * 16 + Math.sin(x * 0.025 + r(11) * 2) * 6,
+      0, W, 480, 12, '#2b1416');
   } else if (id === 'jungle') {
-    // 远山
-    ctx.fillStyle = '#5d9b8a';
+    // 两层远山
+    fillRidge(ctx, x => 326 + Math.sin(x * 0.004 + 0.4 + r(1) * 1.8) * 36 + Math.sin(x * 0.011 + r(2) * 3) * 13,
+      0, W, 480, 10, '#7fb7a6');
+    fillRidge(ctx, x => 352 + Math.sin(x * 0.006 + 1.3 + r(3) * 2) * 26 + Math.sin(x * 0.013 + r(4) * 2) * 10,
+      0, W, 480, 10, '#5d9b8a');
+    // 悬崖瀑布（位置随变体变化）
+    let cliffX0, cliffX1, wfX;
+    if (v === 0) { cliffX0 = 110 + r(5) * 60; cliffX1 = cliffX0 + 230 + r(6) * 60; wfX = cliffX0 + 90; }
+    else if (v === 1) { cliffX0 = 540 + r(5) * 60; cliffX1 = cliffX0 + 240 + r(6) * 60; wfX = cliffX0 + 104; }
+    else { cliffX0 = 330 + r(5) * 50; cliffX1 = cliffX0 + 200 + r(6) * 40; wfX = cliffX0 + 78; }
+    const topY = 238 + r(7) * 30;
     ctx.beginPath();
-    ctx.moveTo(0, 470);
-    for (let x = 0; x <= W; x += 10) {
-      const y = 330 + Math.sin(x * 0.004 + 0.7) * 34 + Math.sin(x * 0.011) * 12;
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(W, 470);
+    ctx.moveTo(cliffX0, 490);
+    ctx.lineTo(cliffX0, topY + 24);
+    ctx.lineTo(cliffX0 + 52, topY);
+    ctx.lineTo(cliffX0 + 120, topY + 12);
+    ctx.lineTo(cliffX1 - 30, topY - 6);
+    ctx.lineTo(cliffX1, topY + 26);
+    ctx.lineTo(cliffX1, 490);
     ctx.closePath();
-    ctx.fill();
-    // 悬崖瀑布
-    ctx.fillStyle = '#3f6f5c';
-    ctx.beginPath();
-    ctx.moveTo(120, 470);
-    ctx.lineTo(120, 250);
-    ctx.lineTo(260, 220);
-    ctx.lineTo(420, 260);
-    ctx.lineTo(420, 470);
-    ctx.closePath();
+    const cg = ctx.createLinearGradient(0, topY, 0, 490);
+    cg.addColorStop(0, '#4a8069');
+    cg.addColorStop(1, '#2c5346');
+    ctx.fillStyle = cg;
     ctx.fill();
     ctx.strokeStyle = '#26443a';
     ctx.lineWidth = 4;
     ctx.stroke();
     // 瀑布
-    const wf = ctx.createLinearGradient(0, 260, 0, 470);
+    const wfTop = topY + 12;
+    const wf = ctx.createLinearGradient(0, wfTop, 0, 490);
     wf.addColorStop(0, 'rgba(180, 235, 255, 0.95)');
     wf.addColorStop(1, 'rgba(90, 180, 230, 0.75)');
     ctx.fillStyle = wf;
-    ctx.fillRect(250, 232, 42, 200);
+    ctx.fillRect(wfX, wfTop, 40, 490 - wfTop);
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    for (let i = 0; i < 5; i++) {
-      ctx.fillRect(256 + i * 8, 240, 3, 150 + (i % 2) * 30);
-    }
-    // 瀑布水雾
-    const mist = ctx.createRadialGradient(270, 440, 10, 270, 440, 90);
+    for (let i = 0; i < 5; i++) ctx.fillRect(wfX + 6 + i * 7, wfTop + 8, 3, (490 - wfTop) * (0.5 + (i % 2) * 0.2));
+    const mist = ctx.createRadialGradient(wfX + 20, 452, 8, wfX + 20, 452, 92);
     mist.addColorStop(0, 'rgba(220, 245, 255, 0.6)');
     mist.addColorStop(1, 'rgba(220, 245, 255, 0)');
     ctx.fillStyle = mist;
-    ctx.fillRect(170, 360, 200, 140);
+    ctx.fillRect(wfX - 80, 370, 200, 130);
     // 棕榈树
     const palm = (px, py, h) => {
       ctx.strokeStyle = '#5b3b20';
@@ -962,20 +982,12 @@ function drawThemeScenery(ctx, id, P) {
         ctx.stroke();
       }
     };
-    palm(760, 470, 150);
-    palm(850, 470, 120);
-    palm(90, 470, 110);
+    const palmXs = v === 0 ? [740, 852, 42] : (v === 1 ? [86, 196, 922] : [66, 902, 792]);
+    palm(palmXs[0] + r(8) * 26, 470, 142 + r(9) * 30);
+    palm(palmXs[1], 470, 112 + r(10) * 26);
+    palm(palmXs[2], 470, 96 + r(11) * 26);
     // 中景绿丘
-    ctx.fillStyle = '#4f9a68';
-    ctx.beginPath();
-    ctx.moveTo(0, 472);
-    for (let x = 0; x <= W; x += 12) {
-      const y = 400 + Math.sin(x * 0.007 + 4) * 20;
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(W, 472);
-    ctx.closePath();
-    ctx.fill();
+    fillRidge(ctx, x => 402 + Math.sin(x * 0.007 + 4 + r(12) * 2) * 20, 0, W, 480, 12, '#4f9a68');
   } else if (id === 'desert') {
     // 金字塔
     const pyr = (px, base, w, h) => {
@@ -1002,32 +1014,26 @@ function drawThemeScenery(ctx, id, P) {
         ctx.stroke();
       }
     };
-    pyr(250, 430, 150, 180);
-    pyr(690, 430, 190, 230);
-    // 沙丘
-    ctx.fillStyle = '#dcb26c';
-    ctx.beginPath();
-    ctx.moveTo(0, 472);
-    for (let x = 0; x <= W; x += 12) {
-      const y = 395 + Math.sin(x * 0.006 + 1.1) * 26 + Math.sin(x * 0.015) * 8;
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(W, 472);
-    ctx.closePath();
-    ctx.fill();
+    let layout;
+    if (v === 0) layout = [[250, 430, 150, 180], [690, 430, 190, 230]];
+    else if (v === 1) layout = [[300, 432, 195, 235], [705, 432, 130, 155], [500, 428, 85, 100]];
+    else layout = [[560, 432, 205, 245], [150, 432, 120, 145], [840, 432, 95, 115]];
+    for (const [px, base, w, h] of layout) pyr(px + (r(px) - 0.5) * 34, base, w, h);
+    // 沙丘（两层）
+    fillRidge(ctx, x => 402 + Math.sin(x * 0.005 + 1 + r(13) * 1.6) * 26 + Math.sin(x * 0.013 + r(14) * 2) * 8,
+      0, W, 480, 12, '#d8ab63');
+    fillRidge(ctx, x => 424 + Math.sin(x * 0.007 + 2.4 + r(15) * 1.6) * 16,
+      0, W, 480, 12, '#e7c27e');
     // 仙人掌
     const cactus = (px, py, s) => {
-      ctx.fillStyle = '#4f8a56';
-      ctx.strokeStyle = '#2c4f30';
-      ctx.lineWidth = 3;
       rrFill(ctx, px - 8 * s, py - 70 * s, 16 * s, 70 * s, 8 * s, '#4f8a56', '#2c4f30', 3);
       rrFill(ctx, px - 26 * s, py - 54 * s, 14 * s, 10 * s, 5 * s, '#4f8a56', '#2c4f30', 3);
       rrFill(ctx, px - 26 * s, py - 54 * s, 10 * s, 34 * s, 5 * s, '#4f8a56', '#2c4f30', 3);
       rrFill(ctx, px + 12 * s, py - 44 * s, 14 * s, 10 * s, 5 * s, '#4f8a56', '#2c4f30', 3);
       rrFill(ctx, px + 16 * s, py - 44 * s, 10 * s, 28 * s, 5 * s, '#4f8a56', '#2c4f30', 3);
     };
-    cactus(560, 460, 0.9);
-    cactus(890, 468, 0.7);
+    const cacti = [[150 + r(16) * 150, 0.9], [460 + r(17) * 130, 0.72], [740 + r(18) * 150, 0.88], [600 + r(19) * 90, 0.62]];
+    for (const [px, s] of cacti) cactus(px, 466, s);
   } else if (id === 'snow') {
     // 雪山
     const mount = (px, base, w, h) => {
@@ -1045,7 +1051,6 @@ function drawThemeScenery(ctx, id, P) {
       ctx.strokeStyle = '#4a6a86';
       ctx.lineWidth = 4;
       ctx.stroke();
-      // 雪顶
       ctx.beginPath();
       ctx.moveTo(px, base - h);
       ctx.lineTo(px - w * 0.3, base - h * 0.6);
@@ -1057,9 +1062,16 @@ function drawThemeScenery(ctx, id, P) {
       ctx.fillStyle = '#ffffff';
       ctx.fill();
     };
-    mount(200, 430, 240, 230);
-    mount(700, 430, 280, 270);
-    mount(480, 430, 180, 150);
+    // 远层淡色山脊
+    fillRidge(ctx, x => 348 + Math.sin(x * 0.006 + r(20) * 2) * 34 + Math.sin(x * 0.015 + r(21) * 2) * 10,
+      0, W, 480, 12, '#a9cde6');
+    const peaks = [
+      [90 + r(1) * 220, 400 + r(2) * 24, 180 + r(3) * 80, 170 + r(4) * 80],
+      [340 + r(5) * 200, 405 + r(6) * 20, 190 + r(7) * 90, 200 + r(8) * 90],
+      [620 + r(9) * 240, 400 + r(10) * 24, 190 + r(11) * 90, 180 + r(12) * 100],
+    ];
+    peaks.sort((a, b) => b[3] - a[3]);
+    for (const [px, base, w, h] of peaks) mount(px, base, w, h);
     // 松树
     const pine = (px, py, s) => {
       ctx.fillStyle = '#2f5d4a';
@@ -1074,7 +1086,6 @@ function drawThemeScenery(ctx, id, P) {
         ctx.fill();
         ctx.stroke();
       }
-      // 雪
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.beginPath();
       ctx.moveTo(px, py - 100 * s);
@@ -1085,21 +1096,12 @@ function drawThemeScenery(ctx, id, P) {
       ctx.closePath();
       ctx.fill();
     };
-    pine(110, 468, 1.1);
-    pine(870, 468, 1);
-    pine(420, 468, 0.8);
+    const pineXs = [[60 + r(13) * 70, 0.95 + r(14) * 0.2], [380 + r(15) * 90, 0.75 + r(16) * 0.15], [820 + r(17) * 80, 0.9 + r(18) * 0.2], [250 + r(19) * 90, 0.68]];
+    for (const [px, s] of pineXs) pine(px, 468, s);
   } else {
     // 水晶洞穴
-    ctx.fillStyle = '#1a1333';
-    ctx.beginPath();
-    ctx.moveTo(0, 472);
-    for (let x = 0; x <= W; x += 20) {
-      const y = 300 + Math.sin(x * 0.005 + 1) * 40;
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(W, 472);
-    ctx.closePath();
-    ctx.fill();
+    fillRidge(ctx, x => 300 + Math.sin(x * 0.005 + 1 + r(1) * 2) * 42, 0, W, 480, 20, '#1a1333');
+    fillRidge(ctx, x => 352 + Math.sin(x * 0.007 + 2.4 + r(2) * 2) * 30, 0, W, 480, 20, '#231845');
     // 水晶簇
     const crystal = (px, base, w, h, colA, colB) => {
       ctx.save();
@@ -1130,27 +1132,29 @@ function drawThemeScenery(ctx, id, P) {
       ctx.stroke();
       ctx.restore();
     };
-    crystal(120, 466, 34, 190, '#ff6ff0', '#7a2fd6');
-    crystal(210, 466, 26, 130, '#5ef0ff', '#2a6fd6');
-    crystal(760, 466, 30, 170, '#ff6ff0', '#7a2fd6');
-    crystal(860, 466, 38, 220, '#b88cff', '#4a2ba0');
-    crystal(500, 466, 22, 100, '#5ef0ff', '#2a6fd6');
+    const cols = [['#ff6ff0', '#7a2fd6'], ['#5ef0ff', '#2a6fd6'], ['#b88cff', '#4a2ba0'], ['#7dffe0', '#268a8a']];
+    for (let i = 0; i < 4 + v; i++) {
+      const px = 50 + r(10 + i) * 860;
+      const c = cols[Math.floor(r(20 + i) * cols.length)];
+      crystal(px + 40, 466, 22 + r(30 + i) * 22, 100 + r(40 + i) * 130, c[0], c[1]);
+    }
     // 顶部钟乳石
     ctx.fillStyle = '#241945';
-    for (let i = 0; i < 10; i++) {
-      const x = i * 108 + 30;
-      const h = 40 + (i % 3) * 34;
+    const n = 8 + v * 2;
+    for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * (W / n) + (r(50 + i) - 0.5) * 30;
+      const h = 34 + r(60 + i) * 78;
       ctx.beginPath();
-      ctx.moveTo(x - 26, 0);
+      ctx.moveTo(x - 24, 0);
       ctx.lineTo(x, h);
-      ctx.lineTo(x + 26, 0);
+      ctx.lineTo(x + 24, 0);
       ctx.closePath();
       ctx.fill();
     }
     // 萤光
     for (let i = 0; i < 16; i++) {
-      const x = hash2(i * 11.3) * W;
-      const y = 80 + hash2(i * 5.1) * 300;
+      const x = hash2(i * 11.3 + v * 7) * W;
+      const y = 80 + hash2(i * 5.1 + v * 3) * 300;
       const g = ctx.createRadialGradient(x, y, 0, x, y, 26);
       g.addColorStop(0, 'rgba(180, 255, 150, 0.5)');
       g.addColorStop(1, 'rgba(180, 255, 150, 0)');
@@ -1160,94 +1164,243 @@ function drawThemeScenery(ctx, id, P) {
   }
 }
 
-function drawGroundArt(ctx, P, themeId) {
-  const W = 960, gy = CFG.groundY;
-  // 地面主体（从 y=472 到 540）
-  const g = ctx.createLinearGradient(0, gy, 0, H);
-  g.addColorStop(0, P.grassDark || '#3f7a45');
-  g.addColorStop(1, P.soil);
+// ---------- 每局地形前景层（跟随随机地形剖面绘制） ----------
+function drawTerrainLayer(ctx, field, themeId) {
+  const P = BG_PALETTES[themeId] || BG_PALETTES.jungle;
+  const ys = field.ys;
+  const gy = x => ys[Math.max(0, Math.min(W, Math.round(x)))];
+  const v = field.variant || 0;
+
+  // 1) 主体土层
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  for (let x = 0; x <= W; x += 2) ctx.lineTo(x, ys[x]);
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.clip();
+  const g = ctx.createLinearGradient(0, 340, 0, H);
+  g.addColorStop(0, P.soilTop);
+  g.addColorStop(0.32, P.soilMid);
+  g.addColorStop(1, P.soilDeep);
   ctx.fillStyle = g;
-  ctx.fillRect(0, gy, W, H - gy);
-  // 土层纹理
-  ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-  ctx.lineWidth = 3;
-  for (const off of [20, 40]) {
+  ctx.fillRect(0, 0, W, H);
+  // 地层纹理
+  ctx.lineWidth = 2.5;
+  for (const [off, ph, col] of [[18, 0.5, 'rgba(0,0,0,0.16)'], [38, 2.1, 'rgba(0,0,0,0.12)'], [62, 4.0, 'rgba(255,255,255,0.05)']]) {
+    ctx.strokeStyle = col;
     ctx.beginPath();
-    for (let x = 0; x <= W; x += 16) {
-      const y = gy + off + Math.sin(x * 0.02 + off) * 4;
+    for (let x = 0; x <= W; x += 8) {
+      const y = ys[x] + off + Math.sin(x * 0.025 + ph) * 4;
       if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
-  // 石子
-  for (let i = 0; i < 26; i++) {
-    const x = hash2(i * 13.7) * W;
-    const y = gy + 14 + hash2(i * 3.9) * 44;
-    ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.16)';
+  // 岩石颗粒
+  for (let i = 0; i < 46; i++) {
+    const x = hash2(i * 13.7 + v * 3.1) * W;
+    const top = gy(x);
+    const room = H - top - 14;
+    if (room < 8) continue;
+    const y = top + 10 + hash2(i * 3.9 + 1 + v) * room;
+    const rx = 4 + hash2(i * 2.2) * 6;
+    const ry = 2.5 + hash2(i * 4.1) * 3.5;
+    ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.17)';
     ctx.beginPath();
-    ctx.ellipse(x, y, 4 + hash2(i * 2.2) * 5, 3 + hash2(i * 4.1) * 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  // 草皮
-  const gg = ctx.createLinearGradient(0, gy - 5, 0, gy + 12);
-  gg.addColorStop(0, P.grass);
-  gg.addColorStop(1, P.grassDark || '#2c5a33');
-  ctx.fillStyle = gg;
-  ctx.fillRect(0, gy - 5, W, 12);
-  ctx.fillStyle = 'rgba(255,255,255,0.28)';
-  ctx.fillRect(0, gy - 5, W, 2.5);
-  // 草丛
-  for (let x = 6; x < W; x += 16) {
-    const h = 5 + hash2(x * 0.53) * 7;
-    ctx.strokeStyle = P.grassDark || '#2c5a33';
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x, gy - 3);
-    ctx.lineTo(x - 2, gy - 3 - h);
-    ctx.moveTo(x + 4, gy - 3);
-    ctx.lineTo(x + 6, gy - 3 - h * 0.8);
-    ctx.stroke();
+  // 2) 地表覆盖层
+  const capH = themeId === 'snow' ? 12 : 10;
+  ctx.beginPath();
+  ctx.moveTo(0, ys[0] + capH);
+  for (let x = 0; x <= W; x += 2) ctx.lineTo(x, ys[x]);
+  for (let x = W; x >= 0; x -= 2) ctx.lineTo(x, ys[x] + capH);
+  ctx.closePath();
+  const cg = ctx.createLinearGradient(0, 0, 0, H);
+  cg.addColorStop(0, P.cap);
+  cg.addColorStop(1, P.capDark);
+  ctx.fillStyle = cg;
+  ctx.fill();
+  // 覆盖层底部阴影线
+  ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let x = 0; x <= W; x += 2) {
+    const y = ys[x] + capH;
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }
+  ctx.stroke();
+  // 地表高光
+  ctx.strokeStyle = P.capLight;
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (let x = 0; x <= W; x += 2) {
+    const y = ys[x] + 2;
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // 3) 主题地表装饰（可伸出地表）
+  if (themeId === 'jungle') {
+    for (let x = 6; x < W; x += 13) {
+      const y = gy(x);
+      const h = 5 + hash2(x * 0.53 + v) * 8;
+      ctx.strokeStyle = '#2f7a3c';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y + 1);
+      ctx.lineTo(x - 2, y - h);
+      ctx.moveTo(x + 4, y + 1);
+      ctx.lineTo(x + 6, y - h * 0.8);
+      ctx.stroke();
+      if (hash2(x * 1.7 + v) > 0.84) {
+        const fc = ['#ffd54f', '#ff8a80', '#ffffff'][Math.floor(hash2(x * 2.3) * 3)];
+        circleFill(ctx, x + 1, y - h - 1, 2.2, fc);
+      }
+    }
+  } else if (themeId === 'snow') {
+    // 圆润雪堆
+    for (let x = 10; x < W; x += 26) {
+      const y = gy(x);
+      const rx = 10 + hash2(x * 0.31 + v) * 9;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(x + hash2(x * 0.7) * 10, y + 3, rx, 5 + hash2(x * 0.9) * 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (themeId === 'desert') {
+    // 沙纹
+    ctx.strokeStyle = 'rgba(140, 95, 40, 0.4)';
+    ctx.lineWidth = 1.6;
+    for (let x = 8; x < W - 14; x += 18) {
+      const y = gy(x) + 4;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 7, y - 4, x + 14, y);
+      ctx.stroke();
+    }
+  } else if (themeId === 'volcano') {
+    // 熔岩裂纹与火星
+    for (let i = 0; i < 14; i++) {
+      const x = 30 + hash2(i * 9.1 + v * 2.3) * (W - 60);
+      const y = gy(x) + 2;
+      ctx.strokeStyle = 'rgba(255, 130, 40, 0.85)';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 6, y + 6);
+      ctx.lineTo(x + 2, y + 12);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 230, 150, 0.8)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 6, y + 6);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255, 150, 60, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 2) {
+      const y = ys[x] + 1;
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  } else if (themeId === 'crystal') {
+    // 发光小水晶簇
+    for (let i = 0; i < 12; i++) {
+      const x = 24 + hash2(i * 6.3 + v * 4.1) * (W - 48);
+      const y = gy(x) + 2;
+      const h = 8 + hash2(i * 2.9 + 1) * 12;
+      const w = 4 + hash2(i * 5.7) * 4;
+      const col = i % 2 ? '#7df3ff' : '#e08cff';
+      ctx.save();
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x, y - h);
+      ctx.lineTo(x + w, y);
+      ctx.closePath();
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // 4) 地表轮廓描边
+  ctx.strokeStyle = P.capDark;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (let x = 0; x <= W; x += 2) {
+    const y = ys[x];
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function ensureBackgroundTex(scene, themeId, variant) {
+  const key = 'bg_' + themeId + '_' + variant;
+  if (!scene.textures.exists(key)) {
+    makeTex(scene, key, 960, 540, ctx => drawBackgroundTex(ctx, themeId, variant));
+  }
+  return key;
+}
+
+function createTerrainTex(scene, key, field, themeId) {
+  if (scene.textures.exists(key)) scene.textures.remove(key);
+  makeTex(scene, key, 960, 540, ctx => drawTerrainLayer(ctx, field, themeId));
+  return key;
 }
 
 const BG_PALETTES = {
   volcano: {
     sky: ['#160d1e', '#4a1a1c', '#a8432a'],
     stars: true,
-    sunColor: 'rgba(255, 210, 150, 0.9)', sunR: 46, sunX: 480, sunY: 96,
+    sunColor: 'rgba(255, 210, 150, 0.9)', sunR: 46,
     glowA: 'rgba(255, 140, 60, 0.75)', glowB: 'rgba(255, 100, 40, 0.22)', glowC: 'rgba(255, 100, 40, 0)',
     clouds: false,
-    grass: '#a8603c', grassDark: '#5c2e1c', soil: '#221614',
+    cap: '#b5542e', capDark: '#4a2014', capLight: '#ffb066',
+    soilTop: '#3d2219', soilMid: '#281612', soilDeep: '#120a0a',
   },
   jungle: {
     sky: ['#3f93d8', '#8fd0f2', '#e4f7ff'],
-    sunColor: 'rgba(255, 250, 210, 0.95)', sunR: 40, sunX: 560, sunY: 86,
+    sunColor: 'rgba(255, 250, 210, 0.95)', sunR: 40,
     glowA: 'rgba(255, 245, 190, 0.85)', glowB: 'rgba(255, 245, 190, 0.25)', glowC: 'rgba(255, 245, 190, 0)',
     clouds: true,
-    grass: '#62c05a', grassDark: '#2f7a3c', soil: '#3a2a1a',
+    cap: '#6fd05e', capDark: '#2f7a3c', capLight: '#c6f59a',
+    soilTop: '#5c4226', soilMid: '#3e2c1a', soilDeep: '#1f150d',
   },
   desert: {
     sky: ['#e2a44e', '#f6d08a', '#fdf0d0'],
-    sunColor: 'rgba(255, 235, 170, 0.95)', sunR: 44, sunX: 480, sunY: 90,
+    sunColor: 'rgba(255, 235, 170, 0.95)', sunR: 44,
     glowA: 'rgba(255, 220, 130, 0.8)', glowB: 'rgba(255, 220, 130, 0.22)', glowC: 'rgba(255, 220, 130, 0)',
     clouds: true, cloudColor: 'rgba(255,255,255,0.55)',
-    grass: '#e6c57e', grassDark: '#a47c40', soil: '#7d5a2c',
+    cap: '#f2d38c', capDark: '#b88b45', capLight: '#fff3c8',
+    soilTop: '#b88a48', soilMid: '#8a6232', soilDeep: '#4f3519',
   },
   snow: {
     sky: ['#5f9ad6', '#b8ddf5', '#eef9ff'],
-    sunColor: 'rgba(255, 255, 245, 0.95)', sunR: 38, sunX: 480, sunY: 84,
+    sunColor: 'rgba(255, 255, 245, 0.95)', sunR: 38,
     glowA: 'rgba(255, 255, 235, 0.8)', glowB: 'rgba(255, 255, 235, 0.2)', glowC: 'rgba(255, 255, 235, 0)',
     clouds: true,
-    grass: '#ffffff', grassDark: '#9cc0dd', soil: '#6f8fae',
+    cap: '#ffffff', capDark: '#9cc0dd', capLight: '#ffffff',
+    soilTop: '#c9dfef', soilMid: '#7fa0be', soilDeep: '#3f5b76',
   },
   crystal: {
     sky: ['#0e0a24', '#2c1a63', '#5e36a8'],
     stars: true,
-    sunColor: 'rgba(210, 190, 255, 0.9)', sunR: 40, sunX: 480, sunY: 90,
+    sunColor: 'rgba(210, 190, 255, 0.9)', sunR: 40,
     glowA: 'rgba(170, 120, 255, 0.7)', glowB: 'rgba(140, 90, 255, 0.2)', glowC: 'rgba(140, 90, 255, 0)',
     clouds: false,
-    grass: '#9c7ff0', grassDark: '#45327e', soil: '#1a1530',
+    cap: '#9c7ff0', capDark: '#45327e', capLight: '#e3d6ff',
+    soilTop: '#35296a', soilMid: '#201744', soilDeep: '#0f0a24',
   },
 };
 
@@ -1288,8 +1441,5 @@ function createAllTextures(scene) {
   makeTex(scene, 'debris_roof_blue', 26, 26, ctx => drawDebrisTex(ctx, 'roof_blue'));
   makeTex(scene, 'debris_roof_red', 26, 26, ctx => drawDebrisTex(ctx, 'roof_red'));
 
-  // 背景
-  for (const id of THEME_IDS) {
-    makeTex(scene, 'bg_' + id, 960, 540, ctx => drawBackgroundTex(ctx, id));
-  }
+  // 背景与地形层按每局主题/变体/地形剖面在 applyField 中按需生成
 }

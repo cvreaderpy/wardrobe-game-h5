@@ -18,7 +18,12 @@ class MainScene extends Phaser.Scene {
   create() {
     sceneRef = this;
     this.cameras.main.setBackgroundColor('#0d1420');
-    this.bg = this.add.image(W / 2, H / 2, 'bg_jungle').setDepth(0);
+    ensureBackgroundTex(this, 'jungle', 0);
+    this.bg = this.add.image(W / 2, H / 2, 'bg_jungle_0').setDepth(0);
+    this.terrainImg = null;
+    this.terrainTexKey = null;
+    this.fieldSeq = 0;
+    this.groundBodies = [];
     this.cloudImgs = [];
     this.weather = null;
     this.buildSprites = [];
@@ -81,19 +86,46 @@ class MainScene extends Phaser.Scene {
   }
 
   setupPhysics() {
-    const ground = this.matter.add.rectangle(W / 2, CFG.groundY + 240, W + 800, 480, {
-      isStatic: true, friction: 1, label: 'ground',
-    });
-    ground.kind = 'ground';
-    this.groundBody = ground;
     this.matter.world.on('collisionstart', this.onCollisionStart, this);
   }
 
-  // ---------- 主题背景与天气 ----------
-  applyTheme(themeId) {
-    const theme = THEMES[themeId] || THEMES.jungle;
+  // ---------- 地面刚体（按地形剖面分段生成静态矩形） ----------
+  buildGroundBodies(field) {
+    for (const g of this.groundBodies) {
+      try { this.matter.world.remove(g); } catch (e) {}
+    }
+    this.groundBodies = [];
+    const CW = 10;
+    const bottom = H + 140;
+    for (let x = 0; x < W; x += CW) {
+      let top = 0;
+      for (let k = 0; k < CW; k++) top += field.ys[Math.min(W, x + k)];
+      top = top / CW;
+      const h = bottom - top;
+      const body = this.matter.add.rectangle(x + CW / 2, top + h / 2, CW, h, {
+        isStatic: true, friction: 1, label: 'ground',
+      });
+      body.kind = 'ground';
+      this.groundBodies.push(body);
+    }
+  }
+
+  // ---------- 应用每局战场：主题背景变体 + 地形前景 + 地面物理 + 天气 ----------
+  applyField(field) {
+    const theme = THEMES[field.themeId] || THEMES.jungle;
     this.themeId = theme.id;
-    this.bg.setTexture('bg_' + theme.id);
+    this.bg.setTexture(ensureBackgroundTex(this, theme.id, field.variant));
+
+    if (this.terrainTexKey) {
+      try { this.textures.remove(this.terrainTexKey); } catch (e) {}
+    }
+    this.terrainTexKey = 'terrain_fg_' + (this.fieldSeq++);
+    createTerrainTex(this, this.terrainTexKey, field, theme.id);
+    if (this.terrainImg) this.terrainImg.destroy();
+    this.terrainImg = this.add.image(W / 2, H / 2, this.terrainTexKey).setDepth(2);
+
+    this.buildGroundBodies(field);
+
     for (const c of this.cloudImgs) c.destroy();
     this.cloudImgs = [];
     if (theme.id === 'jungle' || theme.id === 'desert' || theme.id === 'snow') {
@@ -186,12 +218,13 @@ class MainScene extends Phaser.Scene {
       : (THEMES[config.themeId] ? config.themeId : 'volcano');
     this.clearBattleObjects();
     this.clearBuildSprites();
-    this.applyTheme(themeId);
+    const field = generateField(themeId);
     state = {
       screen: 'build',
       phase: 'build',
       config: { mode: config.mode, themeId: config.themeId },
       theme: THEMES[themeId],
+      field,
       build: null,
       castles: [],
       p1Data: null,
@@ -213,6 +246,7 @@ class MainScene extends Phaser.Scene {
       aiTimer: 0,
       uiDirty: false,
     };
+    this.applyField(field);
     this.startBuild(0, null);
   }
 
@@ -238,26 +272,26 @@ class MainScene extends Phaser.Scene {
     UI.battlePanel.style.display = 'none';
     UI.battleHud.style.display = 'none';
     UI.overBar.style.display = 'none';
-    setBuildHint('选择下方方块/英雄，点击网格放置；再点已有的方块可覆盖；橡皮擦可删除');
+    setBuildHint(`地形：${state.field.name} · 选择下方方块/英雄，点击网格放置；再点已有的方块可覆盖；橡皮擦可删除`);
     this.renderBuildPreview();
     updateBuildUI();
     this.showBanner(`${TEAMS[side].name} · 建造城堡`);
   }
 
   addStaticCastleImages(side, data, arr) {
-    const originX = CASTLE_X[side], originY = ORIGIN_Y;
-    const chImg = this.add.image(originX + CASTLE_W / 2, originY + CFG.rows * CELL - 4,
+    const originX = castleX(side), oy = originYOf(side);
+    const chImg = this.add.image(originX + CASTLE_W / 2, oy + CFG.rows * CELL - 4,
       side === 0 ? 'chassis_blue' : 'chassis_red').setOrigin(0.5, 0).setDepth(4).setAlpha(0.92);
     arr.push(chImg);
     for (const [key, type] of data.layout) {
       const parts = key.split(',');
       const c = +parts[0], r = +parts[1];
-      const img = this.add.image(originX + c * CELL + CELL / 2, originY + r * CELL + CELL / 2,
+      const img = this.add.image(originX + c * CELL + CELL / 2, oy + r * CELL + CELL / 2,
         this.blockTexture(type, side)).setDepth(5);
       arr.push(img);
     }
     for (const hp of data.heroes) {
-      const img = this.add.image(originX + hp.c * CELL + CELL / 2, originY + (hp.r + 1) * CELL - 2,
+      const img = this.add.image(originX + hp.c * CELL + CELL / 2, oy + (hp.r + 1) * CELL - 2,
         `hero_${side}_${hp.id}`).setOrigin(0.5, 1).setDepth(7);
       arr.push(img);
     }
@@ -270,19 +304,19 @@ class MainScene extends Phaser.Scene {
     if (B.side === 1 && B.p1Data) {
       this.addStaticCastleImages(0, B.p1Data, this.buildSprites);
     }
-    const originX = CASTLE_X[B.side], originY = ORIGIN_Y;
-    const chImg = this.add.image(originX + CASTLE_W / 2, originY + CFG.rows * CELL - 4,
+    const originX = castleX(B.side), oy = originYOf(B.side);
+    const chImg = this.add.image(originX + CASTLE_W / 2, oy + CFG.rows * CELL - 4,
       B.side === 0 ? 'chassis_blue' : 'chassis_red').setOrigin(0.5, 0).setDepth(4);
     this.buildSprites.push(chImg);
     for (const [key, type] of B.layout) {
       const parts = key.split(',');
       const c = +parts[0], r = +parts[1];
-      const img = this.add.image(originX + c * CELL + CELL / 2, originY + r * CELL + CELL / 2,
+      const img = this.add.image(originX + c * CELL + CELL / 2, oy + r * CELL + CELL / 2,
         this.blockTexture(type, B.side)).setDepth(5);
       this.buildSprites.push(img);
     }
     for (const h of B.heroes) {
-      const img = this.add.image(originX + h.c * CELL + CELL / 2, originY + (h.r + 1) * CELL - 2,
+      const img = this.add.image(originX + h.c * CELL + CELL / 2, oy + (h.r + 1) * CELL - 2,
         `hero_${B.side}_${h.id}`).setOrigin(0.5, 1).setDepth(7);
       this.buildSprites.push(img);
     }
@@ -296,7 +330,7 @@ class MainScene extends Phaser.Scene {
     const B = state.build;
     const g = this.buildGfx;
     g.clear();
-    const ox = CASTLE_X[B.side], oy = ORIGIN_Y;
+    const ox = castleX(B.side), oy = originYOf(B.side);
     g.fillStyle(0x0a101c, 0.22);
     g.fillRect(ox, oy, CFG.cols * CELL, CFG.rows * CELL);
     g.lineStyle(1, 0xffffff, 0.32);
@@ -326,7 +360,7 @@ class MainScene extends Phaser.Scene {
     const B = state.build;
     if (!B || !B.hover || !B.hoverValid || !B.selected) return;
     const sel = B.selected;
-    const ox = CASTLE_X[B.side], oy = ORIGIN_Y;
+    const ox = castleX(B.side), oy = originYOf(B.side);
     let img = null;
     if (sel.kind === 'block') {
       img = this.add.image(ox + B.hover.c * CELL + CELL / 2, oy + B.hover.r * CELL + CELL / 2,
@@ -348,7 +382,7 @@ class MainScene extends Phaser.Scene {
   buildCellAt(x, y) {
     const B = state.build;
     if (!B) return null;
-    const ox = CASTLE_X[B.side], oy = ORIGIN_Y;
+    const ox = castleX(B.side), oy = originYOf(B.side);
     const c = Math.floor((x - ox) / CELL);
     const r = Math.floor((y - oy) / CELL);
     if (c < 0 || c >= CFG.cols || r < 0 || r >= CFG.rows) return null;

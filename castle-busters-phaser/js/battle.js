@@ -121,7 +121,7 @@ Object.assign(MainScene.prototype, {
   },
 
   createCastle(side, data) {
-    const originX = CASTLE_X[side], originY = ORIGIN_Y;
+    const originX = castleX(side), originY = originYOf(side);
     const castle = { side, blocks: [], heroes: [], chassis: null, totalMax: 0 };
     let totalMax = 0;
     for (const [key, type] of data.layout) {
@@ -578,7 +578,7 @@ Object.assign(MainScene.prototype, {
       x += vx; y += vy; age += 1 / 60;
       if (i % 2 === 0) pts.push({ x, y });
       if (x < -30 || x > W + 30 || y > H + 30) break;
-      if (y >= CFG.groundY) { pts.push({ x, y: CFG.groundY }); break; }
+      if (groundHitAt(x, y)) { pts.push({ x, y: terrainAt(x) }); break; }
       const hit = this.hitAtPoint(x, y, state.turn, age, ignore, true);
       if (hit) {
         if (hit.kind === 'block' && pierce > 0) { pierce--; ignore.add(hit.ref); continue; }
@@ -692,7 +692,7 @@ Object.assign(MainScene.prototype, {
       vy += CFG.gravityPerTick;
       x += vx; y += vy; age += 1 / 60;
       if (x < -60 || x > W + 60) return { x, y, hit: null };
-      if (y >= CFG.groundY) return { x, y, hit: 'ground' };
+      if (groundHitAt(x, y)) return { x, y, hit: 'ground' };
       const hit = this.hitAtPoint(x, y, own, age, ignore, true);
       if (hit) {
         if (hit.kind === 'block' && pierce > 0) { pierce--; ignore.add(hit.ref); continue; }

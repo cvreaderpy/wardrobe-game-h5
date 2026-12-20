@@ -22,8 +22,7 @@ const CFG = {
 };
 const CELL = CFG.cell;
 const CASTLE_W = CFG.cols * CELL;
-const ORIGIN_Y = CFG.groundY - CFG.chassisH - CFG.rows * CELL;
-const CASTLE_X = [92, W - 92 - CASTLE_W];
+// 城堡站位与地形剖面由 js/field.js 按每局随机生成
 
 const TEAMS = [
   { name: '蓝队', color: 0x4fc3f7, colorHex: '#4fc3f7', dark: 0x1f6f96, darkHex: '#1f6f96', roof: '#3f9ad6', roofDark: '#1b5f8a' },
