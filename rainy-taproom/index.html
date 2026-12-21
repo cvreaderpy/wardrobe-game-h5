@@ -11,20 +11,69 @@
     <script>
       (function () {
         if (!('serviceWorker' in navigator)) return;
-        // 注册本子路径专属 SW，接管根站 sw.js 对 /rainy-taproom/ 的缓存优先拦截
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function () {
-          var reloaded = false;
-          navigator.serviceWorker.addEventListener('controllerchange', function () {
-            if (reloaded) return;
-            reloaded = true;
-            window.location.reload();
-          });
-        }).catch(function () {});
+        var target = new URL('./sw.js', location.href).href;
+        var scopeUrl = new URL('./', location.href).href;
+        var reloaded = false;
+        function canReload() {
+          try {
+            return sessionStorage.getItem('rt-sw-reset') !== target;
+          } catch (e) {
+            return true;
+          }
+        }
+        function reloadOnce() {
+          if (reloaded || !canReload()) return;
+          reloaded = true;
+          try { sessionStorage.setItem('rt-sw-reset', target); } catch (e) {}
+          window.location.reload();
+        }
+        // 清理所有 Cache Storage 中属于本子路径的旧条目（根站 SW 曾把旧 GLB/JS 缓存于此）
+        function cleanRainyTaproomCaches() {
+          if (!window.caches || !caches.keys) return Promise.resolve();
+          return caches.keys().then(function (keys) {
+            return Promise.all(keys.map(function (key) {
+              return caches.open(key).then(function (cache) {
+                return cache.keys().then(function (reqs) {
+                  return Promise.all(reqs.filter(function (req) {
+                    return req.url.indexOf('/rainy-taproom/') >= 0;
+                  }).map(function (req) { return cache.delete(req); }));
+                });
+              }).catch(function () {});
+            }));
+          }).catch(function () {});
+        }
+        // 当前页面被根站 SW 等更宽作用域 SW 控制时，注销它，防止继续命中旧缓存
+        function dropForeignController() {
+          var ctrl = navigator.serviceWorker.controller;
+          if (!ctrl || ctrl.scriptURL === target) return Promise.resolve();
+          if (!navigator.serviceWorker.getRegistrations) return Promise.resolve();
+          return navigator.serviceWorker.getRegistrations().then(function (regs) {
+            return Promise.all(regs.filter(function (reg) {
+              return !(reg.active && reg.active.scriptURL === target);
+            }).map(function (reg) { return reg.unregister(); }));
+          }).catch(function () {});
+        }
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          reloadOnce();
+        });
+        Promise.resolve()
+          .then(cleanRainyTaproomCaches)
+          .then(dropForeignController)
+          .then(function () {
+            return navigator.serviceWorker.register('./sw.js', { scope: './' });
+          })
+          .then(function () {
+            setTimeout(function () {
+              var ctrl = navigator.serviceWorker.controller;
+              if (!ctrl || ctrl.scriptURL !== target) reloadOnce();
+            }, 3000);
+          })
+          .catch(function () {});
       })();
     </script>
-    <script type="module" crossorigin src="./assets/index-BDjYcjwR.js"></script>
+    <script type="module" crossorigin src="./assets/index-DBys3uSF.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/three-DHLMxM1k.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-X_1h62r1.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-B0whwPGo.css">
   </head>
   <body>
     <canvas id="game-canvas" aria-label="雨夜精酿馆 3D 场景"></canvas>
